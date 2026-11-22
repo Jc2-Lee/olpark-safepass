@@ -2,146 +2,183 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>올팍 세이프패스 | 올림픽공원 인파·배리어프리 안전 가이드</title>
 <meta name="description" content="공연·주차·날씨·교통약자 정보를 결합한 올림픽공원 인파 안전 가이드. 한국체육산업개발(주) 공공데이터 활용." />
+<meta name="theme-color" content="#FFFFFF" />
 <link rel="stylesheet" href="assets/app.css" />
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 4 56 14v20c0 14-10 22-24 26C18 56 8 48 8 34V14z' fill='%230b5cab'/%3E%3Cpath d='M20 33h8l4-9 4 16 3-7h5' stroke='%23fff' stroke-width='4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231B64DA'/%3E%3Cpath d='M32 12 50 19v15c0 10-7 16-18 19-11-3-18-9-18-19V19z' fill='%23fff'/%3E%3Cpath d='M24 33h7l3-8 3 13 2-5h4' stroke='%231B64DA' stroke-width='3.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
 </head>
 <body>
 <a class="skip" href="#main">본문으로 바로가기</a>
 
-<header class="topbar">
-  <div class="wrap topbar-in">
-    <div class="brand">
-      <span class="mark" aria-hidden="true">
-        <svg viewBox="0 0 64 64" width="34" height="34"><path d="M32 4 56 14v20c0 14-10 22-24 26C18 56 8 48 8 34V14z" fill="currentColor"/><path d="M20 33h8l4-9 4 16 3-7h5" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<header class="app-bar">
+  <div class="bar-in">
+    <a class="brand" href="#today" data-tab-link="today">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="30" height="30"><rect width="64" height="64" rx="16" fill="currentColor"/><path d="M32 12 50 19v15c0 10-7 16-18 19-11-3-18-9-18-19V19z" fill="#fff"/><path d="M24 33h7l3-8 3 13 2-5h4" stroke="currentColor" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </span>
-      <span class="brand-txt">
-        <strong>올팍 세이프패스</strong>
-        <small>OlPark SafePass · 올림픽공원 인파 안전 가이드</small>
-      </span>
-    </div>
-    <div class="topbar-right">
-      <span class="asof" id="asof">데이터 기준</span>
-      <div class="a11y" role="group" aria-label="화면 설정">
-        <button type="button" id="btnFont" class="chip" aria-pressed="false" title="글자 크기 크게">가+</button>
-        <button type="button" id="btnContrast" class="chip" aria-pressed="false" title="고대비 모드">고대비</button>
-      </div>
-      <a class="chip ghost" href="#sources">데이터 출처</a>
+      <span class="brand-txt">올팍 세이프패스</span>
+    </a>
+
+    <nav class="main-nav" aria-label="화면 이동">
+      <button type="button" class="nav-btn" data-tab-link="today" aria-current="page">오늘</button>
+      <button type="button" class="nav-btn" data-tab-link="map">안전지도</button>
+      <button type="button" class="nav-btn" data-tab-link="care">맞춤·기상</button>
+      <button type="button" class="nav-btn" data-tab-link="faq">자주 묻는 질문</button>
+    </nav>
+
+    <div class="bar-actions">
+      <button type="button" id="btnFont" class="icon-btn" aria-pressed="false" title="글자 크게">가<span aria-hidden="true">+</span><span class="sr-only">글자 크게</span></button>
+      <button type="button" id="btnContrast" class="icon-btn" aria-pressed="false" title="고대비 모드">고대비</button>
     </div>
   </div>
 </header>
 
 <main id="main" class="wrap">
 
-  <!-- 1. 오늘 상태 -->
-  <section class="hero" aria-labelledby="heroTitle">
-    <div class="hero-head">
-      <div>
-        <p class="eyebrow" id="heroDate">2026-11-22 (일)</p>
-        <h1 id="heroTitle">오늘, 올림픽공원은 <span class="hl">얼마나 붐빌까</span></h1>
-        <p class="lead">공연 일정·주차 점유율·기상·교통약자 동선을 한 화면에서 확인하고, 붐비는 시간을 피해 움직이세요.</p>
+  <!-- ───────────────────────── 탭 1 · 오늘 -->
+  <section class="view" id="view-today" aria-labelledby="todayTitle">
+    <div class="view-head">
+      <div class="view-head-l">
+        <p class="eyebrow" id="todayDate">11월 22일 일요일</p>
+        <h1 id="todayTitle">오늘의 올림픽공원</h1>
       </div>
-      <div class="hero-badge" id="heroBadge" aria-live="polite"></div>
+      <label class="day-select">
+        <span class="sr-only">날짜 선택</span>
+        <select id="daySelect"></select>
+        <svg class="day-select-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </label>
     </div>
-    <div class="stats" id="stats" aria-label="실시간 지표"></div>
+
+    <p class="alert" id="alertRow" hidden></p>
+
+    <article class="card hero" aria-live="polite">
+      <div class="hero-l">
+        <p class="hero-kicker">예상 혼잡도</p>
+        <p class="hero-num">
+          <span class="hero-grade" id="heroGrade">혼잡</span>
+          <span class="hero-pct" id="heroPct">89<i>%</i></span>
+        </p>
+      </div>
+      <div class="hero-r">
+        <p class="hero-event" id="heroEvent"></p>
+        <p class="hero-act" id="heroAct"></p>
+      </div>
+    </article>
+
+    <article class="card facts" id="facts" aria-label="오늘의 핵심 수치"></article>
+
+    <article class="card chart-card">
+      <div class="card-head">
+        <h2>시간대별 혼잡 예측</h2>
+      </div>
+      <div class="chart" id="chart"></div>
+      <p class="chart-concl" id="chartConcl"></p>
+    </article>
   </section>
 
-  <div class="layout">
-    <div class="col-main">
+  <!-- ───────────────────────── 탭 2 · 안전지도 -->
+  <section class="view" id="view-map" aria-labelledby="mapTitle" hidden>
+    <div class="view-head">
+      <div class="view-head-l">
+        <p class="eyebrow">올림픽공원</p>
+        <h1 id="mapTitle">안전지도</h1>
+      </div>
+      <p class="live-line" id="mapLive"></p>
+    </div>
 
-      <!-- 2. 공연 선택 + 위험도 -->
-      <section class="card" id="scheduleCard" aria-labelledby="schTitle">
-        <div class="card-head">
-          <h2 id="schTitle">공연·행사 선택</h2>
-          <div class="seg" role="tablist" aria-label="일정 구분" id="dayTabs"></div>
-        </div>
-        <div class="event-strip" id="eventStrip" role="list"></div>
-
-        <div class="risk" id="riskPanel" aria-live="polite"></div>
-
-        <div class="card-sub">
-          <h3>시간대별 혼잡 예측</h3>
-          <div class="legend" id="chartLegend"></div>
-        </div>
-        <div class="chart-wrap">
-          <svg id="chart" viewBox="0 0 720 260" role="img" aria-labelledby="chartDesc"></svg>
-          <p id="chartDesc" class="sr-only"></p>
-        </div>
-        <p class="fine" id="chartNote"></p>
-      </section>
-
-      <!-- 3. 약도 -->
-      <section class="card" id="mapCard" aria-labelledby="mapTitle">
-        <div class="card-head">
-          <h2 id="mapTitle">공원 약도 · 추천 동선</h2>
-          <span class="pill">개략도</span>
-        </div>
+    <div class="map-layout">
+      <article class="card map-box">
         <div class="map-wrap">
-          <svg id="parkMap" viewBox="0 0 760 420" role="img" aria-labelledby="mapDesc"></svg>
+          <svg id="parkMap" class="map-svg" viewBox="0 0 900 700" role="group" aria-label="올림픽공원 주차장·공연장 약도"></svg>
         </div>
-        <p id="mapDesc" class="fine">실제 축척·좌표가 아닌 위치 관계를 단순화한 약도입니다. 현장 안내도와 함께 확인하세요.</p>
-        <div id="routeBox" class="route-box"></div>
-      </section>
+        <p class="map-legend"><span class="lg-dot"></span>출입문 <span class="lg-sq"></span>주차장 <span class="lg-ring"></span>공연장 <span class="lg-line"></span>대피로</p>
+      </article>
+      <aside class="card detail" id="mapDetail" aria-live="polite"></aside>
     </div>
-
-    <aside class="col-side">
-
-      <!-- 4. 기상 -->
-      <section class="card" id="weatherCard" aria-labelledby="wxTitle">
-        <div class="card-head">
-          <h2 id="wxTitle">기상 시나리오</h2>
-          <span class="pill" id="wxPill">자동</span>
-        </div>
-        <div class="seg grid4" role="tablist" aria-label="기상 조건" id="wxTabs"></div>
-        <div id="wxNow" class="wx-now"></div>
-        <div id="wxImpact" class="wx-impact" aria-live="polite"></div>
-      </section>
-
-      <!-- 5. 배리어프리 -->
-      <section class="card" id="bfCard" aria-labelledby="bfTitle">
-        <div class="card-head">
-          <h2 id="bfTitle">배리어프리 모드</h2>
-          <span class="pill">교통약자</span>
-        </div>
-        <div class="seg grid4" role="tablist" aria-label="이용자 유형" id="bfTabs"></div>
-        <div id="bfPanel" class="bf-panel" aria-live="polite"></div>
-      </section>
-
-      <!-- 6. 안전·응급 -->
-      <section class="card compact" id="safeCard" aria-labelledby="safeTitle">
-        <h2 id="safeTitle">안전·응급 연락</h2>
-        <ul class="tel-list" id="telList"></ul>
-      </section>
-    </aside>
-  </div>
-
-  <!-- 7. FAQ -->
-  <section class="card" id="faqCard" aria-labelledby="faqTitle">
-    <div class="card-head">
-      <h2 id="faqTitle">자주 묻는 질문 <span class="countTag" id="faqCount"></span></h2>
-      <input type="search" id="faqSearch" class="search" placeholder="예: 휠체어, 주차요금, 물품보관" aria-label="자주 묻는 질문 검색" />
-    </div>
-    <div class="chips" id="faqChips"></div>
-    <div id="faqList" class="faq-list" aria-live="polite"></div>
+    <p class="fine">실제 축척이 아닌 위치 관계를 단순화한 약도입니다. 현장 안내도와 함께 확인하세요.</p>
   </section>
 
-  <!-- 8. 데이터 -->
-  <section class="card" id="sources" aria-labelledby="srcTitle">
-    <div class="card-head">
-      <h2 id="srcTitle">데이터 출처와 한계</h2>
-      <span class="pill" id="srcCount"></span>
+  <!-- ───────────────────────── 탭 3 · 맞춤·기상 -->
+  <section class="view" id="view-care" aria-labelledby="careTitle" hidden>
+    <div class="view-head">
+      <div class="view-head-l">
+        <p class="eyebrow">날씨와 이동약자</p>
+        <h1 id="careTitle">맞춤 안내</h1>
+      </div>
     </div>
-    <div id="sourceList" class="src-list"></div>
-    <div class="note-box" id="dataNote"></div>
+
+    <article class="card care-card">
+      <div class="seg" id="wxSeg" role="group" aria-label="기상 조건"></div>
+      <p class="care-now" id="wxNow"></p>
+      <ul class="guide" id="wxGuide"></ul>
+      <div class="shelter">
+        <h3 class="shelter-title">실내 대기 · 쉼터</h3>
+        <ul id="wxShelters"></ul>
+      </div>
+    </article>
+
+    <article class="card care-card">
+      <div class="seg" id="personaSeg" role="group" aria-label="이용자 유형"></div>
+      <div class="reco" id="bfReco"></div>
+      <dl class="rows" id="bfRows"></dl>
+      <p class="fine" id="bfNote"></p>
+    </article>
+  </section>
+
+  <!-- ───────────────────────── 탭 4 · 자주 묻는 질문 -->
+  <section class="view" id="view-faq" aria-labelledby="faqTitle" hidden>
+    <div class="view-head">
+      <div class="view-head-l">
+        <p class="eyebrow">도움말</p>
+        <h1 id="faqTitle">자주 묻는 질문</h1>
+      </div>
+    </div>
+
+    <div class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16.5 16.5 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <input type="search" id="faqSearch" placeholder="예: 휠체어, 주차요금, 물품보관" aria-label="자주 묻는 질문 검색" />
+    </div>
+    <p class="faq-meta" id="faqMeta"></p>
+    <div class="card faq-card" id="faqList" aria-live="polite"></div>
+
+    <article class="card tel-card">
+      <h2>긴급 연락</h2>
+      <ul id="telList"></ul>
+    </article>
+
+    <article class="card src-card" id="sources">
+      <h2>데이터 출처</h2>
+      <div id="sourceList"></div>
+      <p class="fine" id="dataNote"></p>
+    </article>
   </section>
 
   <footer class="foot">
-    <p><strong>올팍 세이프패스 (OlPark SafePass)</strong> — 2026년도 공공데이터 활용 경진대회 출품작(프로토타입).</p>
-    <p>한국체육산업개발(주) 개방 공공데이터와 공개 안내 정보를 활용했습니다. 본 화면의 수치는 수집 시점 기준이며, 현장 상황과 다를 수 있습니다. 긴급 상황에서는 119에 신고하세요.</p>
+    <p>올팍 세이프패스 — 2026년도 공공데이터 활용 경진대회 출품작(프로토타입)</p>
+    <p>한국체육산업개발(주) 개방 공공데이터와 공개 안내 정보를 활용했습니다. 수치는 수집 시점 기준이며 현장과 다를 수 있습니다.</p>
   </footer>
 </main>
+
+<nav class="tabbar" aria-label="화면 이동">
+  <button type="button" class="tab-btn" data-tab-link="today" aria-current="page">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>
+    <span>오늘</span>
+  </button>
+  <button type="button" class="tab-btn" data-tab-link="map">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="12" cy="10" r="2.6" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>
+    <span>안전지도</span>
+  </button>
+  <button type="button" class="tab-btn" data-tab-link="care">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 7.5v5l3 1.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+    <span>맞춤·기상</span>
+  </button>
+  <button type="button" class="tab-btn" data-tab-link="faq">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M9.8 9.4a2.3 2.3 0 1 1 3.1 2.2c-.7.3-1 .8-1 1.5v.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="11.9" cy="16.6" r="1.05" fill="currentColor"/></svg>
+    <span>질문</span>
+  </button>
+</nav>
 
 <script src="assets/app.js"></script>
 </body>
