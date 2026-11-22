@@ -541,6 +541,7 @@ h1 { font-size: clamp(1.5rem, 3.4vw, 1.875rem); font-weight: 800; letter-spacing
   .hero-pct { font-size: 3rem; }
   .hero-grade { font-size: 1.25rem; }
   .fact-v { font-size: 1.125rem; }
+  .fact-s { white-space: normal; line-height: 1.35; }
 }
 
 /* ───────────────────────────── 고대비 */

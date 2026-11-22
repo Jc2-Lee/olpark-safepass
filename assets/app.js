@@ -249,7 +249,7 @@
       {
         v: `${risk.occ.pct}<small>%</small>`,
         k: '예상 점유',
-        s: `${md(dateKey)} ${risk.occ.kind === 'official' ? '공식 예상값' : '자체 추정'}`,
+        s: `${risk.occ.kind === 'official' ? '공식 예상값' : '자체 추정'}`,
       },
       {
         v: wxDay ? `${wxDay.high_c}<small>°</small>` : '—',
