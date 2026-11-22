@@ -87,13 +87,13 @@ html[data-contrast="high"] .topbar{ background:rgba(12,18,25,.95); }
 .hero-badge b{ font-size:1.02rem; display:block; }
 .hero-badge span{ font-size:.76rem; color:var(--ink3); }
 
-.stats{ display:grid; grid-template-columns:repeat(4,1fr); gap:.7rem; margin-top:1.1rem; }
+.stats{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.7rem; margin-top:1.1rem; }
 .stat{
   background:var(--card); border:1px solid var(--line); border-radius:14px; padding:.75rem .85rem;
-  box-shadow:var(--shadow); display:flex; flex-direction:column; gap:.15rem;
+  box-shadow:var(--shadow); display:flex; flex-direction:column; gap:.15rem; min-width:0;
 }
 .stat .k{ font-size:.74rem; color:var(--ink3); font-weight:600; }
-.stat .v{ font-size:1.18rem; font-weight:800; letter-spacing:-.02em; display:flex; align-items:baseline; gap:.3rem; }
+.stat .v{ font-size:1.18rem; font-weight:800; letter-spacing:-.02em; display:flex; align-items:baseline; gap:.3rem; min-width:0; flex-wrap:wrap; }
 .stat .v small{ font-size:.72rem; font-weight:600; color:var(--ink3); }
 .stat .s{ font-size:.72rem; color:var(--ink3); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .alert-box{ margin-top:.7rem; background:var(--danger-bg); border:1px solid #f3bfbf; color:#8a1f1f; border-radius:10px; padding:.6rem .75rem; display:grid; gap:.25rem; font-size:.78rem; }
@@ -268,7 +268,7 @@ html[data-contrast="high"] .note-box{ background:#241d07; border-color:#7a5b00; 
   .col-main,.col-side{ display:contents; }
   #scheduleCard{ order:1 } #weatherCard{ order:2 } #bfCard{ order:3 }
   #mapCard{ order:4 } #safeCard{ order:5 }
-  .stats{ grid-template-columns:repeat(2,1fr); }
+  .stats{ grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 @media (max-width: 640px){
   .wrap{ width:min(100% - 1.2rem, 100%); }
