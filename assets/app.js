@@ -8,7 +8,8 @@
   /* '오늘'은 접속 시각(KST) 기준. 스냅샷 데이터는 appdata.json 이 갖는다. */
   const TODAY = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
   const WD = ['일', '월', '화', '수', '목', '금', '토'];
-  const TABS = ['today', 'map', 'care', 'faq'];
+  // 메인 메뉴: 오늘·안전지도·질문·긴급연락 / 푸터: 출처·이용안내·개인정보·문의
+  const TABS = ['today', 'map', 'faq', 'emergency', 'sources', 'terms', 'privacy', 'contact'];
 
   const state = {
     data: null,
@@ -240,8 +241,14 @@
       else b.removeAttribute('aria-current');
     });
     if (!opts.silent) {
-      history.replaceState(null, '', '#' + tab);
-      window.scrollTo({ top: 0, behavior: opts.instant ? 'auto' : 'auto' });
+      // 처음 열 때만 replace, 이후 이동은 push 해서 뒤로가기가 앞 화면으로 돌아가게 한다.
+      if (opts.push && location.hash !== '#' + tab) history.pushState(null, '', '#' + tab);
+      else history.replaceState(null, '', '#' + tab);
+      window.scrollTo({ top: 0 });
+    }
+    if (opts.focus) {
+      const h1 = document.querySelector(`#view-${tab} h1`);
+      if (h1) { h1.setAttribute('tabindex', '-1'); h1.focus({ preventScroll: true }); }
     }
   }
 
@@ -249,13 +256,22 @@
     $$('[data-tab-link]').forEach(b => {
       b.addEventListener('click', e => {
         e.preventDefault();
-        setTab(b.dataset.tabLink);
-        if (vw() <= 760) window.scrollTo({ top: 0 });
+        setTab(b.dataset.tabLink, { push: true, focus: true });
       });
     });
-    window.addEventListener('hashchange', () => {
-      setTab((location.hash || '#today').slice(1), { silent: true });
-    });
+    // 뒤로·앞으로 가기, 동적으로 그린 링크(#sources 등). 화면 이름이 아닌 해시(#main 건너뛰기 등)는 그대로 둔다.
+    const onHash = () => {
+      const h = (location.hash || '#today').slice(1);
+      if (!TABS.includes(h)) {
+        if (h === 'main') $('#main').focus();
+        return;
+      }
+      if (h === state.tab) return;
+      setTab(h, { silent: true, focus: true });
+      window.scrollTo({ top: 0 });
+    };
+    window.addEventListener('hashchange', onHash);
+    window.addEventListener('popstate', onHash);
   }
 
   /* ─────────────────────────────── 오늘 */
@@ -933,12 +949,21 @@
     { k: 'cold', label: '한파' },
   ];
 
+  const WX_IC = {
+    sun: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    cloud: '<svg viewBox="0 0 24 24"><path d="M7 18h10.5a4 4 0 0 0 .4-8 6 6 0 0 0-11.6 1.3A3.4 3.4 0 0 0 7 18z" fill="currentColor"/></svg>',
+    rain: '<svg viewBox="0 0 24 24"><path d="M7 14.5h10.5a4 4 0 0 0 .4-8 6 6 0 0 0-11.6 1.3A3.4 3.4 0 0 0 7 14.5z" fill="currentColor"/><path d="M8.5 17.5l-1 3M12.5 17.5l-1 3M16.5 17.5l-1 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    snow: '<svg viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  };
+
   const curModeOf = () => (state.wxSel === 'auto' ? wxModeFor(state.dateKey) : state.wxSel);
 
   function liveBadgeHTML() {
     const l = state.wxLive;
     if (l.status === 'live') {
-      return `<span class="wx-dot" aria-hidden="true"></span>실시간 (Open-Meteo Live) · ${esc(hmOf(l.at))} 관측`;
+      return l.src === 'kma'
+        ? `<span class="wx-dot" aria-hidden="true"></span>기상청 단기예보 · ${esc(hmOf(l.at))} 실황`
+        : `<span class="wx-dot" aria-hidden="true"></span>실시간 (Open-Meteo) · ${esc(hmOf(l.at))} 관측`;
     }
     if (l.status === 'loading') {
       return `<span class="wx-dot is-wait" aria-hidden="true"></span>실시간 기상 불러오는 중…`;
@@ -1007,9 +1032,45 @@
     };
   }
 
-  /* Open-Meteo 호출 — 실패·오프라인이면 예보 스냅샷으로 자동 대체된다. */
+  /* 기상청 단기예보: GitHub Actions(scripts/fetch_kma.py)가 키를 숨긴 채 받아 둔 data/kma.json 을 읽는다.
+     파일이 없거나(키 미등록) 6시간 넘게 갱신되지 않았으면 null → Open-Meteo 로 대체. */
+  const KMA_MAX_AGE_H = 6;
+  async function loadKma() {
+    if (location.protocol === 'file:') return null;   // 단일 HTML 파일로 열면 읽을 수 없다
+    try {
+      const res = await fetch('data/kma.json', { cache: 'no-store' });
+      if (!res.ok) return null;
+      const k = await res.json();
+      const age = (Date.now() - Date.parse(k.fetched_at)) / 3600000;
+      if (!(age >= 0 && age <= KMA_MAX_AGE_H) || !k.now || !Array.isArray(k.hourly)) return null;
+      const nowKey = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 13) + ':00';
+      const hours = k.hourly.filter(h => h.t >= nowKey).slice(0, 12).map(h => ({ t: h.t, p: h.pop, mm: h.pcp_mm }));
+      const todayHours = hours.filter(h => h.t.slice(0, 10) === TODAY);
+      const maxP = todayHours.reduce((a, h) => Math.max(a, h.p == null ? 0 : h.p), 0);
+      const maxAt = (todayHours.find(h => (h.p || 0) === maxP) || {}).t || null;
+      const lw = k.lows || {};
+      const lowOf = key => (lw[key] == null ? null : Number(lw[key]));
+      const lows = { prev: lowOf(shiftDay(TODAY, -1)), today: lowOf(TODAY), next: lowOf(shiftDay(TODAY, 1)) };
+      const cur = k.now;
+      return {
+        status: 'live', src: 'kma', cur, hours, at: cur.time,
+        mode: liveModeOf(cur, hours, TODAY, lows),
+        maxProb: maxP, maxAt, lows,
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /* 날씨: 기상청 단기예보(data/kma.json) → 없으면 Open-Meteo → 그것도 실패하면 예보 스냅샷. */
   async function loadLiveWeather() {
     if (state.data) { renderToday(); renderCare(); }
+    const kma = await loadKma();
+    if (kma) {
+      state.wxLive = kma;
+      if (state.data) { renderToday(); renderCare(); }
+      return;
+    }
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 7000);
     try {
@@ -1037,7 +1098,7 @@
       };
       const lows = { prev: lowOf(shiftDay(TODAY, -1)), today: lowOf(TODAY), next: lowOf(shiftDay(TODAY, 1)) };
       state.wxLive = {
-        status: 'live', cur, hours, at: cur.time,
+        status: 'live', src: 'open-meteo', cur, hours, at: cur.time,
         mode: liveModeOf(cur, hours, TODAY, lows),
         maxProb: maxP, maxAt, lows,
       };
@@ -1058,23 +1119,30 @@
     const live = state.wxLive;
     const lc = state.dateKey === TODAY ? liveNow() : null;
 
-    $('#wxSeg').innerHTML = WX_MODES.map(m =>
-      `<button type="button" data-wx="${m.k}" aria-pressed="${state.wxSel === m.k}">${m.label}</button>`).join('');
-    $$('#wxSeg button').forEach(b => b.onclick = () => {
-      state.wxSel = b.dataset.wx;
-      renderToday();
-      renderCare();
-      refocus(`#wxSeg [data-wx="${b.dataset.wx}"]`);
-    });
-
     $('#wxLive').innerHTML = liveBadgeHTML();
-    $('#wxCap').textContent = state.wxSel === 'auto'
-      ? '실시간 기상이 자동 반영돼요. 버튼을 누르면 시뮬레이션으로 바꿔 테스트할 수 있어요.'
-      : '시뮬레이션 모드예요 — ‘실시간’을 누르면 실제 관측값으로 돌아갑니다.';
+    $('#wxSrc').innerHTML = live.status === 'live' && live.src === 'kma'
+      ? '날씨는 기상청 단기예보 조회서비스(공공데이터포털) 값이에요. 3시간마다 받아 둔 예보·실황을 보여줘요. <a href="#sources" data-tab-link="sources">데이터 출처</a>'
+      : '날씨는 Open-Meteo 예보 API를 접속할 때 직접 불러와요(기상청 API 아님). 불러오지 못하면 수집 시점 예보 스냅샷을 보여줘요. <a href="#sources" data-tab-link="sources">데이터 출처</a>';
 
     const label = MODE_LABEL[mode] || '맑음';
+    const sim = state.wxSel !== 'auto';
     const bigT = lc ? `${Number(lc.temperature_2m).toFixed(1)}°` : (day ? `${day.high_c}°` : `${now.temperature_c}°`);
-    $('#wxNow').innerHTML = `${label} ${bigT}`
+
+    // 오늘 화면 맨 위(신호 카드) 한 줄: 맑은지·비 오는지 바로 보이게
+    const skyRaw = lc ? wmoCond(lc.weather_code) : (day ? day.condition : now.condition);
+    // 시연(?wx=)일 때는 하늘 상태 대신 시연 조건을 보여준다.
+    const skyTxt = sim ? `${label}(시연)` : condShort(skyRaw);
+    const tail = !sim && (mode === 'heat' || mode === 'cold') ? ` · ${label}` : '';
+    const rainP = lc ? live.maxProb : (day ? day.precipitation_chance : null);
+    const chipIc = sim ? ({ rain: 'rain', cold: 'snow' }[mode] || 'sun')
+      : /Rain|Drizzle|Shower|Thunder/.test(skyRaw) || mode === 'rain' ? 'rain'
+      : /Snow/.test(skyRaw) ? 'snow' : /Cloud|Fog/.test(skyRaw) ? 'cloud' : 'sun';
+    $('#wxChip').innerHTML = `<span class="wc-ic" aria-hidden="true">${WX_IC[chipIc]}</span>`
+      + `<span class="wc-t"><b>${esc(skyTxt)}</b> ${esc(bigT)}${esc(tail)}`
+      + `${rainP != null ? ` · 강수확률 ${lc ? '최대 ' : ''}${rainP}%` : ''}</span>`
+      + `<span class="wc-src">${sim ? '시연 조건 · 실제 날씨 아님' : lc ? (live.src === 'kma' ? '기상청 단기예보' : 'Open-Meteo 실시간') : '예보 스냅샷'}</span>`;
+    $('#wxChip').dataset.mode = mode;
+    $('#wxNow').innerHTML = `${esc(skyTxt)} ${bigT}${esc(tail)}`
       + `<span>${lc ? '실시간 관측' : '예보 스냅샷'}`
       + (day
         ? ` · ${md(day.date)}(${wd(day.date)}) 최고 ${day.high_c}° · 최저 ${day.low_c}°`
@@ -1186,14 +1254,6 @@
   function renderPersona() {
     const d = state.data;
     const p = state.persona;
-    $('#personaSeg').innerHTML = PERSONAS.map(x =>
-      `<button type="button" data-p="${x.k}" aria-pressed="${p === x.k}">${x.label}</button>`).join('');
-    $$('#personaSeg button').forEach(b => b.onclick = () => {
-      state.persona = b.dataset.p;
-      renderToday();
-      renderCare();
-      refocus(`#personaSeg [data-p="${b.dataset.p}"]`);
-    });
 
     const v = venueForDate(state.dateKey);
     const lotId = lotIdOf(v.nearest_parking) || 'P5';
@@ -1235,33 +1295,78 @@
       },
     }[p];
 
-    $('#bfReco').innerHTML = `<b>${esc(lotId)}</b><span>추천 주차 · ${esc(v.name)} ${esc(walk)}</span>`;
+    $('#planMoreT').textContent = p === 'general' ? '이동·주차·요금 자세히' : `${PERSONA_LABEL[p]} 이용 안내 자세히`;
     $('#bfRows').innerHTML = data.rows.map(([k, val]) =>
       `<div><dt>${esc(k)}</dt><dd>${val}</dd></div>`).join('');
     $('#bfNote').textContent = data.note;
   }
 
   /* ─────────────────────────────── FAQ · 연락 · 출처 */
+  // 공식 FAQ 61건의 주제 분류(이 서비스가 붙인 것). 번호는 appdata.json faq 배열 순서.
+  const FAQ_CATS = [
+    { k: 'access', label: '교통약자·어린이', ids: [24, 45, 51, 29, 33] },
+    { k: 'park', label: '주차·오시는 길', ids: [11, 20, 27, 48, 49, 50, 14, 15, 52] },
+    { k: 'show', label: '공연 관람·티켓', ids: [2, 3, 22, 25, 23, 36, 35, 47, 34, 32, 37, 0, 7, 31, 46, 1, 44, 43] },
+    { k: 'conv', label: '편의시설·보관·분실', ids: [30, 53, 28, 10, 16, 54] },
+    { k: 'outdoor', label: '공원 이용', ids: [40, 41, 39, 9, 56, 57, 58, 59, 60] },
+    { k: 'web', label: '홈페이지·회원', ids: [19, 26] },
+    { k: 'rent', label: '대관·행사 주최', ids: [4, 5, 8, 12, 13, 17, 18, 21, 6, 38, 42, 55] },
+  ];
+
+  function faqGroups() {
+    const all = state.data.faq;
+    const seen = new Set();
+    const groups = FAQ_CATS.map(c => ({ ...c, items: c.ids.filter(i => all[i] && !seen.has(i) && seen.add(i)).map(i => all[i]) }));
+    const rest = all.filter((f, i) => !seen.has(i));
+    if (rest.length) groups.push({ k: 'etc', label: '기타', items: rest });
+    return groups;
+  }
+
   function renderFaq() {
     const q = state.faqQuery.trim().toLowerCase();
-    const all = state.data.faq;
-    const list = q ? all.filter(f => (f.q + ' ' + f.a).toLowerCase().includes(q)) : all;
+    const cat = state.faqCat || 'all';
+    const groups = faqGroups();
+    const total = state.data.faq.length;
 
-    $$('#faqChips button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.q === state.faqQuery.trim())));
+    $('#faqCats').innerHTML = [{ k: 'all', label: '전체' }].concat(groups).map(g =>
+      `<button type="button" data-cat="${g.k}" aria-pressed="${cat === g.k}">${esc(g.label)}${g.items ? ` <small>${g.items.length}</small>` : ''}</button>`).join('');
+    $$('#faqCats button').forEach(b => b.onclick = () => {
+      state.faqCat = b.dataset.cat;
+      renderFaq();
+      refocus(`#faqCats [data-cat="${b.dataset.cat}"]`);
+    });
+
+    const shown = groups
+      .filter(g => cat === 'all' || g.k === cat)
+      .map(g => ({ ...g, items: q ? g.items.filter(f => (f.q + ' ' + f.a).toLowerCase().includes(q)) : g.items }))
+      .filter(g => g.items.length);
+    const hits = shown.reduce((n, g) => n + g.items.length, 0);
+
     $('#faqMeta').textContent = q
-      ? `‘${state.faqQuery.trim()}’ 검색 결과 ${list.length}건`
-      : `전체 ${all.length}건 · 질문을 누르면 답이 열려요`;
+      ? `‘${state.faqQuery.trim()}’ 검색 결과 ${hits}건`
+      : cat === 'all' ? `전체 ${total}건 · 주제를 눌러 펼쳐 보세요` : `${hits}건 · 질문을 누르면 답이 열려요`;
 
-    $('#faqList').innerHTML = list.length
-      ? list.map(f => `<details class="faq-item"><summary>${esc(f.q)}</summary><div class="a">${esc(f.a)}</div></details>`).join('')
+    // 검색 중이거나 주제 하나만 볼 때는 펼쳐서 보여준다.
+    const open = !!q || cat !== 'all';
+    $('#faqList').innerHTML = shown.length
+      ? shown.map(g => `<details class="card faq-group"${open ? ' open' : ''}>
+          <summary><span>${esc(g.label)}</span><small>${g.items.length}건</small></summary>
+          <div class="faq-items">${g.items.map(f => `<details class="faq-item"><summary>${esc(f.q)}</summary><div class="a">${esc(f.a)}</div></details>`).join('')}</div>
+        </details>`).join('')
       : `<p class="faq-empty">검색 결과가 없어요. 다른 단어로 찾아보세요.</p>`;
   }
 
   function renderContacts() {
-    $('#telList').innerHTML = state.data.contacts.map((c, i) => `
-      <li${i === 0 ? ' class="is-emg"' : ''}>
+    // 국가 긴급전화(112·119)는 큰 버튼으로, 공원 번호(공식 홈페이지 게시)는 목록으로.
+    const BIG = [
+      { name: '119', note: '화재 · 구급 · 응급환자', tel: '119' },
+      { name: '112', note: '범죄 · 실종 · 위급 상황', tel: '112' },
+    ];
+    $('#emgBig').innerHTML = BIG.map(c => `<a class="emg-call" href="tel:${c.tel}"><b>${c.name}</b><span>${esc(c.note)}</span></a>`).join('');
+    $('#telList').innerHTML = state.data.contacts.filter(c => c.tel !== '119').map(c => `
+      <li>
         <span class="tel-n">${esc(c.name)}<small>${esc(c.note)}</small></span>
-        <a href="tel:${c.tel.replace(/[^0-9]/g, '')}">${esc(c.tel)}</a>
+        <a href="tel:${c.tel.split('~')[0].replace(/\D/g, '')}">${esc(c.tel)}</a>
       </li>`).join('');
   }
 
@@ -1282,8 +1387,7 @@
     $('#dataNote').innerHTML = `<b>산출 방식</b> — ${esc(m.formula)}`
       + `<br>최근접 근거: ${esc(m.anchors[0])}`
       + `<br><b>한계</b> — 공식 예상값은 주말 KSPO DOME 공연일에만 게시되어, 그 외 날짜는 자체 추정치입니다. 연계 데이터(7,803건)는 서비스키가 필요한 API로, 공개 표본 10건으로 필드 구조를 검증했습니다.`
-      + `<br>데이터 기준 ${esc(d.meta.data_as_of)} · 수집 ${esc(d.live.collected_at)}`
-      + `<br><b>실시간 기상</b> — Open-Meteo Forecast API(API 키 불필요, CC BY 4.0)를 브라우저에서 직접 호출합니다. 좌표 37.5206, 127.1213(올림픽공원). 호출이 실패하거나 오프라인이면 위 스냅샷 예보로 자동 대체됩니다.`;
+      + `<br>데이터 기준 ${esc(d.meta.data_as_of)} · 수집 ${esc(d.live.collected_at)}`;
   }
 
   /* ─────────────────────────────── 조작 */
@@ -1305,13 +1409,9 @@
       state.faqQuery = e.target.value;
       renderFaq();
     });
-    const CHIPS = ['휠체어', '주차', '요금', '유모차', '물품보관', '분실'];
-    $('#faqChips').innerHTML = CHIPS.map(c => `<button type="button" data-q="${c}" aria-pressed="false">${c}</button>`).join('');
-    $$('#faqChips button').forEach(b => b.onclick = () => {
-      const on = state.faqQuery.trim() !== b.dataset.q;
-      state.faqQuery = on ? b.dataset.q : '';
-      $('#faqSearch').value = state.faqQuery;
-      renderFaq();
+    $('#wxChip').addEventListener('click', e => {
+      e.preventDefault();
+      $('#wxCard').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
     });
   }
 
@@ -1321,6 +1421,9 @@
     // ?d=YYYY-MM-DD 로 특정 날짜를 바로 열 수 있다(시연·공유용).
     const qd = new URLSearchParams(location.search).get('d');
     if (qd && /^\d{4}-\d{2}-\d{2}$/.test(qd)) state.dateKey = qd;
+    // ?wx=rain|heat|cold|clear 로 기상 조건을 바꿔 시연할 수 있다(화면에는 버튼 없음).
+    const qw = new URLSearchParams(location.search).get('wx');
+    if (['rain', 'heat', 'cold', 'clear'].includes(qw)) state.wxSel = qw;
     wireTabs();
     wireControls();
     renderToday();
