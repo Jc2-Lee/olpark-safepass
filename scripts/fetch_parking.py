@@ -41,45 +41,54 @@ def parse_parking_sum(text):
             if isinstance(cur, dict):
                 for k, v in cur.items():
                     if k.lower() == 'parking_sum':
-                        return code, int(float(v))
+                        try:
+                            return code, int(float(str(v).replace(',', '')))
+                        except (TypeError, ValueError):
+                            raise RuntimeError('parking_sum 값이 숫자가 아님 — 저장하지 않음')
                     stack.append(v)
             elif isinstance(cur, list):
                 stack.extend(cur)
     except ValueError:
         pass
-    m = re.search(r'parking_sum\W{0,4}(\d+)', text, re.I)   # XML <parking_sum>123</parking_sum> 또는 "parking_sum : 123"
+    m = re.search(r'parking_sum\W{0,4}(\d[\d,]*)', text, re.I)   # XML <parking_sum>123</parking_sum> 또는 "parking_sum : 123"
     if m:
-        return code, int(m.group(1))
-    raise RuntimeError(f'응답에서 parking_sum 을 찾지 못함: {text[:200]}')
+        return code, int(m.group(1).replace(',', ''))
+    raise RuntimeError(f'응답에서 parking_sum 을 찾지 못함(본문 {len(text)}자)')
 
 
 def normalize_key(raw):
     """Secret 에 키만 넣었든, 개방목록 페이지의 호출 URL 전체(…?apiKey=…)나 'apiKey=…' 를 넣었든 키만 꺼낸다."""
-    raw = (raw or '').strip().strip('"\'')
+    raw = (raw or '').strip().strip('"\'').strip()
     if '=' in raw or '?' in raw:
-        q = raw.split('?', 1)[1] if '?' in raw else raw
+        q = urllib.parse.urlsplit(raw).query if '?' in raw else raw.split('#', 1)[0]
         for k, v in urllib.parse.parse_qsl(q, keep_blank_values=True):
             if k.lower() == 'apikey':
                 return v.strip()
-    return raw
+        return ''   # 형식이 맞지 않음 → main 에서 오류로 처리
+    return urllib.parse.unquote(raw) if '%' in raw else raw
 
 
 def main():
-    key = normalize_key(os.environ.get('PARKING_API_KEY', ''))
-    if not key:
+    raw = os.environ.get('PARKING_API_KEY', '')
+    if not raw.strip():
         print('PARKING_API_KEY 가 없어 건너뜀 — 웹앱은 수집 시점 주차 값을 씁니다.')
         return 0
+    key = normalize_key(raw)
+    if not key:
+        raise RuntimeError('Secret PARKING_API_KEY 에서 키를 찾지 못함 — 값 형식을 확인하세요')
+    if os.environ.get('GITHUB_ACTIONS'):
+        print(f'::add-mask::{key}')   # URL 에서 꺼낸 키도 로그에서 가려지게
     url = f'{URL}?{urllib.parse.urlencode({"apiKey": key})}'
     try:
         req = urllib.request.Request(url, headers={'User-Agent': 'olpark-safepass-bot'})
         with urllib.request.urlopen(req, timeout=30) as r:
             body = r.read().decode('utf-8', 'replace')
     except urllib.error.HTTPError as e:
-        hint = ' — Secret PARKING_API_KEY 값(키)을 다시 확인하세요' if e.code == 401 else ''
+        hint = ' — Secret PARKING_API_KEY 값(키)을 다시 확인하세요' if e.code in (401, 403) else ''
         raise RuntimeError(f'호출 실패 — HTTP {e.code}{hint}')
     except urllib.error.URLError as e:
         raise RuntimeError(f'호출 실패 — {e.reason}')
-    code, parked = parse_parking_sum(body)
+    code, parked = parse_parking_sum(body.replace(key, '***'))
     if parked < 0 or parked > CAPACITY * 2:
         raise RuntimeError(f'주차대수 값이 이상함({parked}) — 저장하지 않음')
     now = datetime.now(KST)
