@@ -49,7 +49,8 @@
     + '?latitude=37.5206&longitude=127.1213'
     + '&current=temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m'
     + '&hourly=temperature_2m,precipitation_probability,precipitation,weather_code'
-    + '&timezone=Asia%2FSeoul&forecast_days=2';
+    + '&daily=temperature_2m_min'
+    + '&timezone=Asia%2FSeoul&past_days=1&forecast_days=2';
 
   /* WMO 날씨 코드 → 기존 화면의 기상 상태 이름 */
   const WMO = {
@@ -99,13 +100,59 @@
     return l.official_forecast && l.official_forecast.length ? l.official_forecast : null;
   }
 
+  /* 동시공연 가중 — 서로 다른 공연장의 공연끼리 시작·종료 시각이 60분 안에 있으면 1건 겹침.
+     겹침 1건 +6%p, 2건 이상 +12%p (model.anchors 설명과 동일) */
+  const OVERLAP_WINDOW_MIN = 60;
+  function overlapPairs(shows) {
+    const pairs = [];
+    for (let i = 0; i < shows.length; i++) {
+      for (let j = i + 1; j < shows.length; j++) {
+        const a = shows[i], b = shows[j];
+        if (a.ev.venue_key === b.ev.venue_key) continue;
+        const ta = [toMin(a.start), toMin(a.start) + a.dur];
+        const tb = [toMin(b.start), toMin(b.start) + b.dur];
+        if (ta.some(x => tb.some(y => Math.abs(x - y) <= OVERLAP_WINDOW_MIN))) pairs.push([a, b]);
+      }
+    }
+    return pairs;
+  }
+  const overlapBonus = n => (n >= 2 ? 12 : n === 1 ? 6 : 0);
+
   function occupancyFor(dateKey) {
     const shows = showsOn(dateKey);
     const totalSeats = shows.reduce((s, x) => s + x.seats, 0);
+    const overlaps = overlapPairs(shows).length;
+    const bonus = overlapBonus(overlaps);
     const off = officialFor(dateKey);
-    if (off) return { pct: Math.max(...off.map(o => o.pct)), kind: 'official', totalSeats, shows };
-    const pct = totalSeats ? Math.min(95, Math.round(12 + 74 * (totalSeats / 15000))) : 12;
-    return { pct, kind: 'model', totalSeats, shows };
+    if (off) return { pct: Math.max(...off.map(o => o.pct)), kind: 'official', totalSeats, shows, overlaps, bonus: 0 };
+    const base = totalSeats ? Math.round(12 + 74 * (totalSeats / 15000)) : 12;
+    const pct = Math.min(95, base + bonus);
+    return { pct, kind: 'model', totalSeats, shows, overlaps, bonus };
+  }
+
+  /* 기상청 한파주의보 발표기준 (10월~4월)
+     https://www.weather.go.kr/w/forecast/guide/standard.do
+     ① 아침 최저기온이 전날보다 10℃ 이상 하강하여 3℃ 이하이면서 평년값보다 3℃ 이상 낮을 때
+     ② 아침 최저기온 -12℃ 이하가 2일 이상 지속될 때
+     평년값 자료가 없어 ①의 평년 대비 조건은 적용하지 못한다(전날 대비 하강·3℃ 이하만 판정).
+     예보(일 최저)와 실시간(Open-Meteo 일 최저) 모두 이 함수 하나로 판정한다. */
+  const COLD_RULE = { drop: 10, dropMax: 3, low: -12 };
+  function coldWaveOf(dateKey, prevLow, low, nextLow) {
+    const mon = +dateKey.slice(5, 7);
+    if (low == null || !(mon >= 10 || mon <= 4)) return null;
+    if (prevLow != null && prevLow - low >= COLD_RULE.drop && low <= COLD_RULE.dropMax) return 'drop';
+    if (low <= COLD_RULE.low
+      && ((prevLow != null && prevLow <= COLD_RULE.low) || (nextLow != null && nextLow <= COLD_RULE.low))) return 'persist';
+    return null;
+  }
+  const shiftDay = (dateKey, n) => {
+    const d = new Date(dateKey + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+  };
+  function forecastLow(dateKey) {
+    const d = state.data.weather.days.find(x => x.date === dateKey);
+    return d ? d.low_c : null;
   }
 
   function wxModeFor(dateKey) {
@@ -115,7 +162,7 @@
     if (!d) return 'clear';
     if (d.precipitation_chance >= 60) return 'rain';
     if (d.high_c >= 33) return 'heat';
-    if (d.low_c <= -12) return 'cold';
+    if (coldWaveOf(dateKey, forecastLow(shiftDay(dateKey, -1)), d.low_c, forecastLow(shiftDay(dateKey, 1)))) return 'cold';
     return 'clear';
   }
 
@@ -295,7 +342,7 @@
       {
         v: `${risk.occ.pct}<small>%</small>`,
         k: '예상 점유',
-        s: `${risk.occ.kind === 'official' ? '공식 예상값' : '자체 추정'}`,
+        s: `${risk.occ.kind === 'official' ? '공식 예상값' : '자체 추정'}${risk.occ.bonus ? ` · 동시공연 +${risk.occ.bonus}%p` : ''}`,
       },
       lc ? {
         v: `${Math.round(lc.temperature_2m)}<small>°</small>`,
@@ -592,14 +639,14 @@
     return `<span class="wx-dot is-fallback" aria-hidden="true"></span>실시간 연결 실패 — 예보 스냅샷(${esc(state.data.live.collected_at)})으로 계속 동작`;
   }
 
-  function liveModeOf(cur, hours, todayKey) {
+  function liveModeOf(cur, hours, todayKey, lows) {
     if (!cur) return null;
     if (Number(cur.precipitation || 0) > 0 || RAIN_CODES.has(Number(cur.weather_code))) return 'rain';
     const todayProbs = hours.filter(h => h.t.slice(0, 10) === todayKey)
       .map(h => (h.p == null ? 0 : h.p));
     if (todayProbs.length && Math.max(...todayProbs) >= 60) return 'rain';   // 오늘 남은 시간 강수확률 기준
     if (Number(cur.temperature_2m) >= 33) return 'heat';
-    if (Number(cur.temperature_2m) <= 0) return 'cold';
+    if (lows && coldWaveOf(todayKey, lows.prev, lows.today, lows.next)) return 'cold';
     return 'clear';
   }
 
@@ -625,6 +672,21 @@
         guide: observed
           ? `지금 비가 내리고 있어요(${det}) — 실내로 이어지는 지하주차장(P2·소마미술관 지하)으로 바로 진입하세요.`
           : `오늘 ${hourOf(l.maxAt)} 강수확률이 최대 ${l.maxProb}%까지 올라요 — 실내로 이어지는 지하주차장(P2·소마미술관 지하)으로 바로 진입하세요.`,
+      };
+    }
+
+    if (l.mode === 'cold') {
+      const lw = l.lows || {};
+      const why = coldWaveOf(TODAY, lw.prev, lw.today, lw.next) === 'drop'
+        ? `전날보다 ${(lw.prev - lw.today).toFixed(1)}℃ 하강`
+        : '-12℃ 이하 2일 지속';
+      const det = `오늘 최저 ${Number(lw.today).toFixed(1)}℃ · ${why}`;
+      return {
+        mode: 'cold',
+        observed: false,
+        det,
+        headline: `기상청 한파주의보 기준 충족(${det}) — 교통약자는 위험도 1단계 상향`,
+        guide: `${det}으로 기상청 한파주의보 기준에 해당해요 — 교통약자는 위험도가 1단계 높아요. 이동 시간을 조정하고 실내 대기를 늘리세요.`,
       };
     }
 
@@ -660,10 +722,17 @@
       const todayHours = hours.filter(h => h.t.slice(0, 10) === TODAY);
       const maxP = todayHours.reduce((a, h) => Math.max(a, h.p == null ? 0 : h.p), 0);
       const maxAt = (todayHours.find(h => (h.p || 0) === maxP) || {}).t || null;
+      const dly = j.daily || {};
+      const lowOf = k => {
+        const i = (dly.time || []).indexOf(k);
+        const v = i < 0 ? null : (dly.temperature_2m_min || [])[i];
+        return v == null ? null : Number(v);
+      };
+      const lows = { prev: lowOf(shiftDay(TODAY, -1)), today: lowOf(TODAY), next: lowOf(shiftDay(TODAY, 1)) };
       state.wxLive = {
         status: 'live', cur, hours, at: cur.time,
-        mode: liveModeOf(cur, hours, TODAY),
-        maxProb: maxP, maxAt,
+        mode: liveModeOf(cur, hours, TODAY, lows),
+        maxProb: maxP, maxAt, lows,
       };
     } catch (e) {
       state.wxLive = { status: 'fallback', cur: null, hours: [], at: null, mode: null };

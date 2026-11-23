@@ -3,8 +3,8 @@
   "service_name": "올팍 세이프패스",
   "service_name_en": "OlPark SafePass",
   "tagline": "공연·주차·날씨·이동약자를 한 번에 — 올림픽공원 인파 안전 가이드",
-  "built_at": "2026-11-22 01:13 KST",
-  "data_as_of": "2026-11-22 01:00 KST",
+  "built_at": "2026-11-23 11:40 KST",
+  "data_as_of": "2026-11-23 11:30 KST",
   "contest": "2026년도 공공데이터 활용 경진대회 (한국체육산업개발(주))",
   "deadline": "2026-12-01 18:00"
  },
@@ -35,7 +35,7 @@
    "url": "https://www.ksponco.or.kr/olympicpark/eventInfo/eventInfoListText?mid=a20301010200",
    "provider": "한국체육산업개발(주)",
    "terms": "공개(홈페이지 게시)",
-   "period": "2026-10-24~2027-01-03 (수집일 기준 12건)",
+   "period": "2026-10-24~2027-01-03 (2026-11-23 수집, 22건)",
    "fields": "공연명, 공연일자, 공연장소, 회차 시간, 소요시간, 관람연령, 티켓가격",
    "note": "개방데이터 '올림픽공원 공연·행사 정보'와 동일 내용의 공개 게시판"
   },
@@ -81,13 +81,13 @@
   },
   "S8": {
    "name": "기상청 단기예보(운영 시) / 수집 시점 실황·예보 스냅샷",
-   "id": "공공데이터포털 15084084(기상청_단기예보 조회서비스) — 수집 시점 값은 Apple Weather·AirKorea 스냅샷",
+   "id": "공공데이터포털 15084084(기상청_단기예보 조회서비스) — 수집 시점 예보는 Open-Meteo Forecast API 스냅샷",
    "url": "https://www.data.go.kr/data/15084084/openapi.do",
-   "provider": "기상청 / 한국환경공단(AirKorea)",
+   "provider": "기상청 / Open-Meteo / 한국환경공단(AirKorea)",
    "terms": "이용허락범위 제한 없음",
-   "period": "2026-11-22 01:00 KST 스냅샷",
+   "period": "2026-11-23 11:30 KST 스냅샷 (예보 2026-11-23~11-29)",
    "fields": "기온, 강수확률, 습도, 풍속, 일 최고/최저, 미세먼지(PM10)·초미세먼지(PM2.5) 등급",
-   "note": "웹앱은 정적 스냅샷으로 동작하며, 운영 배포 시 기상청 단기예보 API로 대체"
+   "note": "웹앱은 정적 스냅샷 + Open-Meteo 실시간 호출로 동작. 미세먼지(AirKorea)는 2026-11-22 00시 관측값 유지"
   },
   "S9": {
    "name": "서울시 대중교통·공원 안내(입구별 지하철·버스)",
@@ -98,6 +98,16 @@
    "period": "2026-11-22 확인",
    "fields": "출입문별 지하철역·버스 노선",
    "note": ""
+  },
+  "S10": {
+   "name": "기상청 기상특보 발표기준(한파주의보·경보)",
+   "id": "기상청 날씨누리 > 예보 > 특보 발표기준",
+   "url": "https://www.weather.go.kr/w/forecast/guide/standard.do",
+   "provider": "기상청",
+   "terms": "공개(홈페이지 게시)",
+   "period": "2026-11-23 확인",
+   "fields": "한파주의보: 10~4월, 아침 최저기온 전날보다 10℃ 이상 하강해 3℃ 이하이면서 평년보다 3℃ 이상 낮을 때 / -12℃ 이하 2일 이상 지속",
+   "note": "웹앱 한파 판정(예보·실시간) 기준. 평년값 자료 미보유로 '평년보다 3℃ 이상 낮음' 조건은 미적용"
   }
  },
  "venues": [
@@ -537,6 +547,313 @@
   }
  ],
  "events": [
+  {
+   "id": "5177",
+   "title": "2026 성시경 연말 콘서트 〈성시경〉",
+   "period": "2026-12-31 ~ 2027-01-03",
+   "venue_key": "dome",
+   "venue_name": "KSPO DOME",
+   "venue_alias": "올림픽체조경기장",
+   "seats": 15000,
+   "time_text": "2026년 12월 31일(목) 9:00PM / 2027년 1월 1일(금) 7:00PM / 1월 2일(토) 6:00PM / 1월 3일(일) 6:00PM",
+   "duration_min": 120,
+   "duration_source": "공식 표기",
+   "age_text": "초등학생 이상 관람",
+   "price_text": "VIP석 165,000원 R석 154,000원 S석 143,000원 A석 132,000원 시야제한석 121,000원",
+   "organizer": "(주)에스이십칠",
+   "inquiry": "02-567-2027",
+   "dates": {
+    "2026-12-31": [
+     "21:00"
+    ],
+    "2027-01-01": [
+     "19:00"
+    ],
+    "2027-01-02": [
+     "18:00"
+    ],
+    "2027-01-03": [
+     "18:00"
+    ]
+   },
+   "estimated": false,
+   "dates_note": "",
+   "pattern_note": "",
+   "source_url": "https://www.ksponco.or.kr/olympicpark/eventInfo/eventInfoView.es?mid=a20301010200&evtSeq=5177"
+  },
+  {
+   "id": "5182",
+   "title": "2026 CRUSH CONCERT [CRUSH H♥UR]",
+   "period": "2026-12-25 ~ 2026-12-26",
+   "venue_key": "arena",
+   "venue_name": "티켓링크 라이브 아레나",
+   "venue_alias": "핸드볼경기장",
+   "seats": 5000,
+   "time_text": "금 18시 30분 / 토 18시",
+   "duration_min": 120,
+   "duration_source": "공식 표기",
+   "age_text": "만7세 이상",
+   "price_text": "VIP석 165,000원 R석 154,000원",
+   "organizer": "피네이션 주식회사",
+   "inquiry": "1588-7890 (티켓링크)",
+   "dates": {
+    "2026-12-25": [
+     "18:30"
+    ],
+    "2026-12-26": [
+     "18:00"
+    ]
+   },
+   "estimated": false,
+   "dates_note": "",
+   "pattern_note": "",
+   "source_url": "https://www.ksponco.or.kr/olympicpark/eventInfo/eventInfoView.es?mid=a20301010200&evtSeq=5182"
+  },
+  {
+   "id": "5173",
+   "title": "2026 박진영 콘서트 〈WET〉",
+   "period": "2026-12-24 ~ 2026-12-26",
+   "venue_key": "hall",
+   "venue_name": "올림픽홀",
+   "venue_alias": "OLYMPIC HALL",
+   "seats": 3000,
+   "time_text": "12.24(목) 8PM 12.25(금) 5PM 12.26(토) 6PM",
+   "duration_min": 120,
+   "duration_source": "미표기(120분 가정)",
+   "age_text": "만7세이상",
+   "price_text": "SR석 165,000원 R석 143,000원 S석 121,000원",
+   "organizer": "(주)제이와이피엔터테인먼트",
+   "inquiry": "1544-1555",
+   "dates": {
+    "2026-12-24": [
+     "20:00"
+    ],
+    "2026-12-25": [
+     "17:00"
+    ],
+    "2026-12-26": [
+     "18:00"
+    ]
+   },
+   "estimated": false,
+   "dates_note": "",
+   "pattern_note": "",
+   "source_url": "https://www.ksponco.or.kr/olympicpark/eventInfo/eventInfoView.es?mid=a20301010200&evtSeq=5173"
+  },
+  {
+   "id": "5179",
+   "title": "2026 THE BOYZ CONCERT : ZENERATION III",
+   "period": "2026-12-24 ~ 2026-12-27",
+   "venue_key": "dome",
+   "venue_name": "KSPO DOME",
+   "venue_alias": "올림픽체조경기장",
+   "seats": 15000,
+   "time_text": "목 오후 7시 30분 / 금 오후 6시 / 토 오후 5시 / 일 오후 4시",
+   "duration_min": 120,
+   "duration_source": "공식 표기",
+   "age_text": "미취학아동입장불가",
+   "price_text": "전석 198,000원",
+   "organizer": "(주)세븐에잇레코즈",
+   "inquiry": "1899-0042",
+   "dates": {
+    "2026-12-24": [
+     "19:30"
+    ],
+    "2026-12-25": [
+     "18:00"
+    ],
+    "2026-12-26": [
+     "17:00"
+    ],
+    "2026-12-27": [
+     "16:00"
+    ]
+   },
+   "estimated": false,
+   "dates_note": "요일별 공식 시간을 날짜에 대응",
+   "pattern_note": "",
+   "source_url": "https://www.ksponco.or.kr/olympicpark/eventInfo/eventInfoView.es?mid=a20301010200&evtSeq=5179"
+  },
+  {
+   "id": "5178",
+   "title": "2026 DAY6 Special Concert ‘The Present’",
+   "period": "2026-12-18 ~ 2026-12-20",
+   "venue_key": "dome",
+   "venue_name": "KSPO DOME",
+   "venue_alias": "올림픽체조경기장",
+   "seats": 15000,
+   "time_text": "2026.12.18. FRI 7PM / 12.19 SAT 6PM / 12.20 SUN 5PM(KST)",
+   "duration_min": 120,
+   "duration_source": "미표기(120분 가정)",
+   "age_text": "만 7세이상",
+   "price_text": "전석 154,000원",
+   "organizer": "(주)제이와이피엔터테인먼트",
+   "inquiry": "1544-1555",
+   "dates": {
+    "2026-12-18": [
+     "19:00"
+    ],
+    "2026-12-19": [
+     "18:00"
+    ],
+    "2026-12-20": [
+     "17:00"
+    ]
+   },
+   "estimated": false,
+   "dates_note": "",
+   "pattern_note": "",
+   "source_url": "https://www.ksponco.or.kr/olympicpark/eventInfo/eventInfoView.es?mid=a20301010200&evtSeq=5178"
+  },
+  {
+   "id": "5174",
+   "title": "자우림 단독 콘서트 ［ MIDNIGHT EXPRESS 2026-2027 ］ - 서울",
+   "period": "2026-12-18 ~ 2026-12-20",
+   "venue_key": "hall",
+   "venue_name": "올림픽홀",
+   "venue_alias": "OLYMPIC HALL",
+   "seats": 3000,
+   "time_text": "2026년 12월 18일(금) 오후 8시 2026년 12월 19일(토) 오후 6시 2026년 12월 20일(일) 오후 5시",
+   "duration_min": 120,
+   "duration_source": "공식 표기",
+   "age_text": "만 8세이상",
+   "price_text": "스탠딩 143,000원 SR석 154,000원 R석 143,000원",
+   "organizer": "주식회사 놀유니버스",
+   "inquiry": "1544-1555",
+   "dates": {
+    "2026-12-18": [
+     "20:00"
+    ],
+    "2026-12-19": [
+     "18:00"
+    ],
+    "2026-12-20": [
+     "17:00"
+    ]
+   },
+   "estimated": false,
+   "dates_note": "12/20 시간은 원문이 '오후 5'로 잘려 있어 17:00으로 해석",
+   "pattern_note": "",
+   "source_url": "https://www.ksponco.or.kr/olympicpark/eventInfo/eventInfoView.es?mid=a20301010200&evtSeq=5174"
+  },
+  {
+   "id": "5170",
+   "title": "2026 DAVICHI CONCERT 〈IN OUR SCENES〉",
+   "period": "2026-12-12 ~ 2026-12-13",
+   "venue_key": "dome",
+   "venue_name": "KSPO DOME",
+   "venue_alias": "올림픽체조경기장",
+   "seats": 15000,
+   "time_text": "2026년 12월 12일(토) 6시 / 2026년 12월 13() 5시",
+   "duration_min": 120,
+   "duration_source": "공식 표기",
+   "age_text": "8세이상 관람가능",
+   "price_text": "VIP석 176,000원 R석 165,000원 S석 154,000원",
+   "organizer": "주식회사 놀유니버스",
+   "inquiry": "02-6004-6618",
+   "dates": {
+    "2026-12-12": [
+     "18:00"
+    ],
+    "2026-12-13": [
+     "17:00"
+    ]
+   },
+   "estimated": false,
+   "dates_note": "원문에 오전·오후 표기가 없어 저녁(18:00·17:00)으로 해석",
+   "pattern_note": "",
+   "source_url": "https://www.ksponco.or.kr/olympicpark/eventInfo/eventInfoView.es?mid=a20301010200&evtSeq=5170"
+  },
+  {
+   "id": "5172",
+   "title": "2026 박지현 팬콘서트 〈멤버쉽 시즌2：2026 박지현 어워즈〉",
+   "period": "2026-12-11 ~ 2026-12-13",
+   "venue_key": "hall",
+   "venue_name": "올림픽홀",
+   "venue_alias": "OLYMPIC HALL",
+   "seats": 3000,
+   "time_text": "2026년 12월 11일(금) 오후 7시 2026년 12월 12일(토) 오후 5시 2026년 12월 13일(일) 오후 4시",
+   "duration_min": 120,
+   "duration_source": "공식 표기",
+   "age_text": "초등학생 이상 (미취학아동이상)",
+   "price_text": "VIP석 165,000원 R석 143,000원 S석 121,000원",
+   "organizer": "(주)그레이스이엔엠",
+   "inquiry": "1544-6399",
+   "dates": {
+    "2026-12-11": [
+     "19:00"
+    ],
+    "2026-12-12": [
+     "17:00"
+    ],
+    "2026-12-13": [
+     "16:00"
+    ]
+   },
+   "estimated": false,
+   "dates_note": "",
+   "pattern_note": "",
+   "source_url": "https://www.ksponco.or.kr/olympicpark/eventInfo/eventInfoView.es?mid=a20301010200&evtSeq=5172"
+  },
+  {
+   "id": "5171",
+   "title": "2026 비 (RAIN) CONCERT [THE SMOKE]",
+   "period": "2026-12-05 ~ 2026-12-06",
+   "venue_key": "hall",
+   "venue_name": "올림픽홀",
+   "venue_alias": "OLYMPIC HALL",
+   "seats": 3000,
+   "time_text": "2026년 12월 5일(토) 오후 6시 2026년 12월 6일(일) 오후 5시",
+   "duration_min": 120,
+   "duration_source": "공식 표기",
+   "age_text": "만 8세 이상",
+   "price_text": "VVIP석 198,000원 VIP석 165,000원 R석 143,000원 S석 110,000원",
+   "organizer": "㈜레인컴퍼니",
+   "inquiry": "02-579-0229",
+   "dates": {
+    "2026-12-05": [
+     "18:00"
+    ],
+    "2026-12-06": [
+     "17:00"
+    ]
+   },
+   "estimated": false,
+   "dates_note": "",
+   "pattern_note": "",
+   "source_url": "https://www.ksponco.or.kr/olympicpark/eventInfo/eventInfoView.es?mid=a20301010200&evtSeq=5171"
+  },
+  {
+   "id": "5161",
+   "title": "[서울] 2026 이승철 40주년 콘서트 [THE VOICE: LEE SEUNG CHUL]",
+   "period": "2026-12-04 ~ 2026-12-06",
+   "venue_key": "dome",
+   "venue_name": "KSPO DOME",
+   "venue_alias": "올림픽체조경기장",
+   "seats": 15000,
+   "time_text": "2026년 12월 4일(금) 오후 7시 2026년 12월 5일(토) 오후 4시 2026년 12월 6일(일) 오후 4시",
+   "duration_min": 120,
+   "duration_source": "공식 표기(인터미션 20분 포함)",
+   "age_text": "8세 이상",
+   "price_text": "FS석 198,000원 VIP석 187,000원 R석 165,000원",
+   "organizer": "타입커뮤니케이션, 라이브네이션코리아, 엘에쓰씨",
+   "inquiry": "1544-6399 (예스24티켓)",
+   "dates": {
+    "2026-12-04": [
+     "19:00"
+    ],
+    "2026-12-05": [
+     "16:00"
+    ],
+    "2026-12-06": [
+     "16:00"
+    ]
+   },
+   "estimated": false,
+   "dates_note": "",
+   "pattern_note": "",
+   "source_url": "https://www.ksponco.or.kr/olympicpark/eventInfo/eventInfoView.es?mid=a20301010200&evtSeq=5161"
+  },
   {
    "id": "5136",
    "title": "최현우 30주년 기념 공연 - LEGACY",
@@ -1267,69 +1584,44 @@
  },
  "weather": {
   "place": "올림픽공원(서울 송파구 올림픽로 424 일대)",
-  "as_of": "2026-11-22T01:01",
+  "as_of": "2026-11-23T11:30",
   "now": {
-   "time": "2026-11-22T01:01",
-   "condition": "Clear",
-   "temperature_f": 26,
-   "temperature_c": -3,
-   "feels_like_f": 24,
-   "feels_like_c": -4,
-   "humidity": 57,
-   "wind_mph": 3,
-   "wind_kmh": 4,
-   "wind_direction": "NW",
+   "time": "2026-11-23T11:30",
+   "condition": "Mostly Clear",
+   "temperature_f": 48,
+   "temperature_c": 9,
+   "feels_like_f": 39,
+   "feels_like_c": 4,
+   "humidity": 78,
+   "wind_mph": 15,
+   "wind_kmh": 25,
+   "wind_direction": "S",
    "uv_index": 0
   },
   "days": [
-   {
-    "date": "2026-11-22",
-    "weekday": "Sun",
-    "condition": "Clear",
-    "high_f": 40,
-    "high_c": 4,
-    "low_f": 24,
-    "low_c": -5,
-    "precipitation_chance": 0,
-    "uv_index_max": 2,
-    "sunrise": "07:18",
-    "sunset": "17:17",
-    "daytime": {
-     "condition": "Clear",
-     "precipitation_chance": 0,
-     "wind_mph": 2,
-     "wind_kmh": 3
-    },
-    "overnight": {
-     "condition": "Mostly Cloudy",
-     "precipitation_chance": 0,
-     "wind_mph": 3,
-     "wind_kmh": 5
-    }
-   },
    {
     "date": "2026-11-23",
     "weekday": "Mon",
     "condition": "Rain",
     "high_f": 52,
     "high_c": 11,
-    "low_f": 31,
-    "low_c": -1,
-    "precipitation_chance": 91,
-    "uv_index_max": 2,
-    "sunrise": "07:19",
+    "low_f": 32,
+    "low_c": 0,
+    "precipitation_chance": 100,
+    "uv_index_max": 1,
+    "sunrise": "07:18",
     "sunset": "17:16",
     "daytime": {
      "condition": "Rain",
-     "precipitation_chance": 90,
-     "wind_mph": 6,
-     "wind_kmh": 9
+     "precipitation_chance": 100,
+     "wind_mph": 16,
+     "wind_kmh": 26
     },
     "overnight": {
-     "condition": "Drizzle",
-     "precipitation_chance": 64,
-     "wind_mph": 7,
-     "wind_kmh": 12
+     "condition": "Rain",
+     "precipitation_chance": 100,
+     "wind_mph": 14,
+     "wind_kmh": 22
     }
    },
    {
@@ -1341,70 +1633,70 @@
     "low_f": 26,
     "low_c": -3,
     "precipitation_chance": 0,
-    "uv_index_max": 2,
-    "sunrise": "07:20",
-    "sunset": "17:16",
+    "uv_index_max": 3,
+    "sunrise": "07:19",
+    "sunset": "17:15",
     "daytime": {
      "condition": "Mostly Clear",
      "precipitation_chance": 0,
-     "wind_mph": 11,
-     "wind_kmh": 18
+     "wind_mph": 19,
+     "wind_kmh": 30
     },
     "overnight": {
      "condition": "Clear",
      "precipitation_chance": 0,
-     "wind_mph": 3,
-     "wind_kmh": 4
+     "wind_mph": 13,
+     "wind_kmh": 21
     }
    },
    {
     "date": "2026-11-25",
     "weekday": "Wed",
-    "condition": "Mostly Cloudy",
-    "high_f": 47,
-    "high_c": 9,
-    "low_f": 24,
-    "low_c": -4,
-    "precipitation_chance": 22,
-    "uv_index_max": 2,
-    "sunrise": "07:21",
+    "condition": "Partly Cloudy",
+    "high_f": 43,
+    "high_c": 6,
+    "low_f": 22,
+    "low_c": -5,
+    "precipitation_chance": 0,
+    "uv_index_max": 3,
+    "sunrise": "07:20",
     "sunset": "17:15",
     "daytime": {
-     "condition": "Mostly Cloudy",
+     "condition": "Partly Cloudy",
      "precipitation_chance": 0,
-     "wind_mph": 6,
-     "wind_kmh": 9
+     "wind_mph": 11,
+     "wind_kmh": 18
     },
     "overnight": {
      "condition": "Partly Cloudy",
-     "precipitation_chance": 18,
-     "wind_mph": 6,
-     "wind_kmh": 10
+     "precipitation_chance": 0,
+     "wind_mph": 11,
+     "wind_kmh": 18
     }
    },
    {
     "date": "2026-11-26",
     "weekday": "Thu",
-    "condition": "Mostly Clear",
-    "high_f": 58,
+    "condition": "Cloudy",
+    "high_f": 57,
     "high_c": 14,
-    "low_f": 40,
-    "low_c": 4,
-    "precipitation_chance": 28,
-    "uv_index_max": 2,
+    "low_f": 38,
+    "low_c": 3,
+    "precipitation_chance": 0,
+    "uv_index_max": 3,
     "sunrise": "07:22",
     "sunset": "17:15",
     "daytime": {
-     "condition": "Mostly Clear",
-     "precipitation_chance": 16,
-     "wind_mph": 8,
-     "wind_kmh": 12
+     "condition": "Cloudy",
+     "precipitation_chance": 0,
+     "wind_mph": 11,
+     "wind_kmh": 17
     },
     "overnight": {
-     "condition": "Mostly Clear",
+     "condition": "Cloudy",
      "precipitation_chance": 0,
-     "wind_mph": 5,
-     "wind_kmh": 7
+     "wind_mph": 11,
+     "wind_kmh": 17
     }
    },
    {
@@ -1413,267 +1705,292 @@
     "condition": "Drizzle",
     "high_f": 59,
     "high_c": 15,
-    "low_f": 46,
-    "low_c": 8,
-    "precipitation_chance": 30,
+    "low_f": 45,
+    "low_c": 7,
+    "precipitation_chance": 39,
     "uv_index_max": 2,
     "sunrise": "07:23",
     "sunset": "17:14",
     "daytime": {
-     "condition": "Partly Cloudy",
-     "precipitation_chance": 17,
-     "wind_mph": 9,
-     "wind_kmh": 15
+     "condition": "Drizzle",
+     "precipitation_chance": 39,
+     "wind_mph": 11,
+     "wind_kmh": 17
     },
     "overnight": {
-     "condition": "Mostly Clear",
-     "precipitation_chance": 0,
-     "wind_mph": 5,
-     "wind_kmh": 8
+     "condition": "Drizzle",
+     "precipitation_chance": 39,
+     "wind_mph": 11,
+     "wind_kmh": 17
     }
    },
    {
     "date": "2026-11-28",
     "weekday": "Sat",
-    "condition": "Mostly Clear",
+    "condition": "Cloudy",
     "high_f": 48,
     "high_c": 9,
-    "low_f": 35,
-    "low_c": 2,
-    "precipitation_chance": 21,
+    "low_f": 34,
+    "low_c": 1,
+    "precipitation_chance": 10,
     "uv_index_max": 2,
     "sunrise": "07:24",
     "sunset": "17:14",
     "daytime": {
-     "condition": "Mostly Clear",
-     "precipitation_chance": 15,
-     "wind_mph": 8,
-     "wind_kmh": 13
+     "condition": "Cloudy",
+     "precipitation_chance": 10,
+     "wind_mph": 11,
+     "wind_kmh": 17
     },
     "overnight": {
-     "condition": "Clear",
-     "precipitation_chance": 0,
-     "wind_mph": 4,
-     "wind_kmh": 7
+     "condition": "Cloudy",
+     "precipitation_chance": 10,
+     "wind_mph": 11,
+     "wind_kmh": 17
+    }
+   },
+   {
+    "date": "2026-11-29",
+    "weekday": "Sun",
+    "condition": "Partly Cloudy",
+    "high_f": 44,
+    "high_c": 7,
+    "low_f": 28,
+    "low_c": -2,
+    "precipitation_chance": 2,
+    "uv_index_max": 3,
+    "sunrise": "07:25",
+    "sunset": "17:14",
+    "daytime": {
+     "condition": "Partly Cloudy",
+     "precipitation_chance": 2,
+     "wind_mph": 7,
+     "wind_kmh": 11
+    },
+    "overnight": {
+     "condition": "Partly Cloudy",
+     "precipitation_chance": 2,
+     "wind_mph": 7,
+     "wind_kmh": 11
     }
    }
   ],
   "hours": [
    {
-    "time": "2026-11-22T01:00",
-    "condition": "Clear",
-    "temperature_f": 26,
-    "temperature_c": -3,
-    "precipitation_chance": 0,
-    "wind_mph": 3,
-    "wind_kmh": 4
+    "time": "2026-11-23T11:00",
+    "condition": "Partly Cloudy",
+    "temperature_f": 46,
+    "temperature_c": 8,
+    "precipitation_chance": 94,
+    "wind_mph": 14,
+    "wind_kmh": 23
    },
    {
-    "time": "2026-11-22T02:00",
-    "condition": "Clear",
-    "temperature_f": 25,
-    "temperature_c": -4,
-    "precipitation_chance": 0,
-    "wind_mph": 2,
-    "wind_kmh": 3
+    "time": "2026-11-23T12:00",
+    "condition": "Mostly Clear",
+    "temperature_f": 50,
+    "temperature_c": 10,
+    "precipitation_chance": 96,
+    "wind_mph": 16,
+    "wind_kmh": 26
    },
    {
-    "time": "2026-11-22T03:00",
-    "condition": "Clear",
-    "temperature_f": 25,
-    "temperature_c": -4,
-    "precipitation_chance": 0,
-    "wind_mph": 2,
-    "wind_kmh": 3
+    "time": "2026-11-23T13:00",
+    "condition": "Drizzle",
+    "temperature_f": 52,
+    "temperature_c": 11,
+    "precipitation_chance": 98,
+    "wind_mph": 16,
+    "wind_kmh": 25
    },
    {
-    "time": "2026-11-22T04:00",
-    "condition": "Clear",
-    "temperature_f": 24,
-    "temperature_c": -4,
-    "precipitation_chance": 0,
-    "wind_mph": 2,
-    "wind_kmh": 3
+    "time": "2026-11-23T14:00",
+    "condition": "Drizzle",
+    "temperature_f": 51,
+    "temperature_c": 10,
+    "precipitation_chance": 99,
+    "wind_mph": 15,
+    "wind_kmh": 23
    },
    {
-    "time": "2026-11-22T05:00",
-    "condition": "Clear",
-    "temperature_f": 24,
-    "temperature_c": -4,
-    "precipitation_chance": 0,
-    "wind_mph": 1,
-    "wind_kmh": 2
+    "time": "2026-11-23T15:00",
+    "condition": "Rain",
+    "temperature_f": 51,
+    "temperature_c": 11,
+    "precipitation_chance": 100,
+    "wind_mph": 13,
+    "wind_kmh": 21
    },
    {
-    "time": "2026-11-22T06:00",
-    "condition": "Clear",
-    "temperature_f": 24,
-    "temperature_c": -5,
-    "precipitation_chance": 0,
-    "wind_mph": 1,
-    "wind_kmh": 1
+    "time": "2026-11-23T16:00",
+    "condition": "Rain",
+    "temperature_f": 52,
+    "temperature_c": 11,
+    "precipitation_chance": 100,
+    "wind_mph": 13,
+    "wind_kmh": 21
    },
    {
-    "time": "2026-11-22T07:00",
-    "condition": "Clear",
-    "temperature_f": 24,
-    "temperature_c": -5,
-    "precipitation_chance": 0,
-    "wind_mph": 0,
-    "wind_kmh": 1
+    "time": "2026-11-23T17:00",
+    "condition": "Drizzle",
+    "temperature_f": 52,
+    "temperature_c": 11,
+    "precipitation_chance": 100,
+    "wind_mph": 11,
+    "wind_kmh": 17
    },
    {
-    "time": "2026-11-22T08:00",
-    "condition": "Clear",
-    "temperature_f": 24,
-    "temperature_c": -4,
-    "precipitation_chance": 0,
-    "wind_mph": 1,
-    "wind_kmh": 1
+    "time": "2026-11-23T18:00",
+    "condition": "Rain",
+    "temperature_f": 51,
+    "temperature_c": 11,
+    "precipitation_chance": 100,
+    "wind_mph": 6,
+    "wind_kmh": 10
    },
    {
-    "time": "2026-11-22T09:00",
-    "condition": "Clear",
-    "temperature_f": 27,
-    "temperature_c": -3,
-    "precipitation_chance": 0,
-    "wind_mph": 1,
-    "wind_kmh": 2
+    "time": "2026-11-23T19:00",
+    "condition": "Drizzle",
+    "temperature_f": 51,
+    "temperature_c": 10,
+    "precipitation_chance": 85,
+    "wind_mph": 8,
+    "wind_kmh": 14
    },
    {
-    "time": "2026-11-22T10:00",
-    "condition": "Clear",
-    "temperature_f": 30,
-    "temperature_c": -1,
-    "precipitation_chance": 0,
-    "wind_mph": 0,
-    "wind_kmh": 1
+    "time": "2026-11-23T20:00",
+    "condition": "Cloudy",
+    "temperature_f": 50,
+    "temperature_c": 10,
+    "precipitation_chance": 63,
+    "wind_mph": 8,
+    "wind_kmh": 13
    },
    {
-    "time": "2026-11-22T11:00",
-    "condition": "Clear",
-    "temperature_f": 33,
-    "temperature_c": 0,
-    "precipitation_chance": 0,
-    "wind_mph": 1,
-    "wind_kmh": 2
+    "time": "2026-11-23T21:00",
+    "condition": "Partly Cloudy",
+    "temperature_f": 48,
+    "temperature_c": 9,
+    "precipitation_chance": 43,
+    "wind_mph": 10,
+    "wind_kmh": 16
    },
    {
-    "time": "2026-11-22T12:00",
-    "condition": "Clear",
-    "temperature_f": 35,
-    "temperature_c": 2,
-    "precipitation_chance": 0,
-    "wind_mph": 2,
-    "wind_kmh": 3
+    "time": "2026-11-23T22:00",
+    "condition": "Partly Cloudy",
+    "temperature_f": 46,
+    "temperature_c": 8,
+    "precipitation_chance": 26,
+    "wind_mph": 12,
+    "wind_kmh": 19
    },
    {
-    "time": "2026-11-22T13:00",
+    "time": "2026-11-23T23:00",
     "condition": "Clear",
-    "temperature_f": 37,
-    "temperature_c": 3,
-    "precipitation_chance": 0,
-    "wind_mph": 3,
-    "wind_kmh": 5
+    "temperature_f": 44,
+    "temperature_c": 6,
+    "precipitation_chance": 11,
+    "wind_mph": 14,
+    "wind_kmh": 22
    },
    {
-    "time": "2026-11-22T14:00",
-    "condition": "Clear",
-    "temperature_f": 39,
-    "temperature_c": 4,
-    "precipitation_chance": 0,
-    "wind_mph": 5,
-    "wind_kmh": 7
-   },
-   {
-    "time": "2026-11-22T15:00",
+    "time": "2026-11-24T00:00",
     "condition": "Clear",
     "temperature_f": 40,
     "temperature_c": 4,
     "precipitation_chance": 0,
-    "wind_mph": 5,
-    "wind_kmh": 8
+    "wind_mph": 13,
+    "wind_kmh": 21
    },
    {
-    "time": "2026-11-22T16:00",
+    "time": "2026-11-24T01:00",
     "condition": "Clear",
-    "temperature_f": 39,
-    "temperature_c": 4,
-    "precipitation_chance": 0,
-    "wind_mph": 4,
-    "wind_kmh": 6
-   },
-   {
-    "time": "2026-11-22T17:00",
-    "condition": "Clear",
-    "temperature_f": 38,
+    "temperature_f": 37,
     "temperature_c": 3,
     "precipitation_chance": 0,
-    "wind_mph": 2,
-    "wind_kmh": 3
+    "wind_mph": 14,
+    "wind_kmh": 22
    },
    {
-    "time": "2026-11-22T18:00",
-    "condition": "Mostly Clear",
-    "temperature_f": 36,
-    "temperature_c": 2,
-    "precipitation_chance": 0,
-    "wind_mph": 1,
-    "wind_kmh": 2
-   },
-   {
-    "time": "2026-11-22T19:00",
-    "condition": "Mostly Clear",
+    "time": "2026-11-24T02:00",
+    "condition": "Clear",
     "temperature_f": 35,
-    "temperature_c": 2,
-    "precipitation_chance": 0,
-    "wind_mph": 2,
-    "wind_kmh": 3
-   },
-   {
-    "time": "2026-11-22T20:00",
-    "condition": "Partly Cloudy",
-    "temperature_f": 34,
     "temperature_c": 1,
     "precipitation_chance": 0,
-    "wind_mph": 2,
-    "wind_kmh": 3
+    "wind_mph": 13,
+    "wind_kmh": 21
    },
    {
-    "time": "2026-11-22T21:00",
-    "condition": "Mostly Cloudy",
-    "temperature_f": 33,
-    "temperature_c": 1,
-    "precipitation_chance": 0,
-    "wind_mph": 2,
-    "wind_kmh": 3
-   },
-   {
-    "time": "2026-11-22T22:00",
-    "condition": "Partly Cloudy",
-    "temperature_f": 33,
-    "temperature_c": 1,
-    "precipitation_chance": 0,
-    "wind_mph": 2,
-    "wind_kmh": 4
-   },
-   {
-    "time": "2026-11-22T23:00",
-    "condition": "Partly Cloudy",
+    "time": "2026-11-24T03:00",
+    "condition": "Clear",
     "temperature_f": 32,
     "temperature_c": 0,
     "precipitation_chance": 0,
-    "wind_mph": 3,
-    "wind_kmh": 4
+    "wind_mph": 11,
+    "wind_kmh": 18
    },
    {
-    "time": "2026-11-23T00:00",
-    "condition": "Partly Cloudy",
-    "temperature_f": 32,
+    "time": "2026-11-24T04:00",
+    "condition": "Clear",
+    "temperature_f": 31,
+    "temperature_c": -1,
+    "precipitation_chance": 0,
+    "wind_mph": 10,
+    "wind_kmh": 17
+   },
+   {
+    "time": "2026-11-24T05:00",
+    "condition": "Clear",
+    "temperature_f": 30,
+    "temperature_c": -1,
+    "precipitation_chance": 0,
+    "wind_mph": 9,
+    "wind_kmh": 15
+   },
+   {
+    "time": "2026-11-24T06:00",
+    "condition": "Clear",
+    "temperature_f": 29,
+    "temperature_c": -1,
+    "precipitation_chance": 0,
+    "wind_mph": 9,
+    "wind_kmh": 14
+   },
+   {
+    "time": "2026-11-24T07:00",
+    "condition": "Mostly Clear",
+    "temperature_f": 29,
+    "temperature_c": -2,
+    "precipitation_chance": 0,
+    "wind_mph": 8,
+    "wind_kmh": 13
+   },
+   {
+    "time": "2026-11-24T08:00",
+    "condition": "Mostly Clear",
+    "temperature_f": 29,
+    "temperature_c": -1,
+    "precipitation_chance": 0,
+    "wind_mph": 8,
+    "wind_kmh": 13
+   },
+   {
+    "time": "2026-11-24T09:00",
+    "condition": "Mostly Clear",
+    "temperature_f": 31,
+    "temperature_c": -1,
+    "precipitation_chance": 0,
+    "wind_mph": 10,
+    "wind_kmh": 16
+   },
+   {
+    "time": "2026-11-24T10:00",
+    "condition": "Clear",
+    "temperature_f": 33,
     "temperature_c": 0,
     "precipitation_chance": 0,
-    "wind_mph": 3,
-    "wind_kmh": 5
+    "wind_mph": 15,
+    "wind_kmh": 23
    }
   ],
   "air_quality": {
@@ -1746,7 +2063,7 @@
   "anchors": [
    "기준점: 2026-11-22 KSPO DOME(15,000석) 공연일 공식 예상 이용률 89% (KSPO 주차장 예상 이용률 서비스 실측값)",
    "수식 보정: 같은 조건에서 산식 결과가 86%가 되도록 기울기를 맞춤 → 공식 값과 3%p 이내",
-   "동시공연 가중: 같은 날 60분 이내에 다른 공연장 공연이 시작/종료하면 +6%p, 2건 이상 겹치면 +12%p"
+   "동시공연 가중: 같은 날 서로 다른 공연장 공연의 시작·종료 시각(시작 + duration_min)이 60분 이내로 겹치면 1건, 겹침 1건 +6%p · 2건 이상 +12%p (공식 예상값이 있는 날은 미적용, 최대 95%)"
   ],
   "weather_rules": [
    {
@@ -1762,7 +2079,8 @@
    {
     "cond": "cold",
     "label": "한파",
-    "rule": "일 최저 -12℃ 이하이면 교통약자 모드에서 1단계 상향"
+    "rule": "기상청 한파주의보 기준(10~4월: 아침 최저기온이 전날보다 10℃ 이상 하강해 3℃ 이하, 또는 -12℃ 이하가 2일 이상 지속) 충족 시 교통약자 모드에서 1단계 상향. 예보·실시간 동일 기준. 평년값 대비 조건은 평년 자료 미보유로 미적용",
+    "src": "S10"
    }
   ],
   "note": "위 점유율은 공식 '주차장 예상 이용률' 값이 없는 날의 추정치이며, 웹앱에서 '추정'으로 표시한다. 공식 값이 있는 날은 공식 값을 그대로 사용한다."
