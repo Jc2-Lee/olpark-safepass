@@ -1,5 +1,5 @@
 # 기상청 단기예보를 3시간마다 받아 data/kma.json 으로 저장한다.
-# 인증키는 저장소 Settings → Secrets and variables → Actions 의 KMA_SERVICE_KEY 에만 둔다.
+# 인증키는 저장소 Settings → Secrets and variables → Actions 의 PUBLIC_DATA_KEY(공공데이터포털 공용 키)에만 둔다.
 # 키가 없으면 스크립트가 아무 것도 하지 않고, 웹앱은 Open-Meteo 로 동작한다.
 name: 기상청 단기예보 갱신
 
@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: 단기예보·초단기실황 받기
         env:
-          KMA_SERVICE_KEY: ${{ secrets.KMA_SERVICE_KEY }}
+          PUBLIC_DATA_KEY: ${{ secrets.PUBLIC_DATA_KEY }}
         run: python3 scripts/fetch_kma.py
       - name: 바뀌었으면 커밋
         run: |

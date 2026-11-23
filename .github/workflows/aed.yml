@@ -1,0 +1,38 @@
+# 올림픽공원 주변 자동심장충격기(AED) 위치를 매주 받아 data/aed.json 으로 저장한다.
+# 키는 Secret PUBLIC_DATA_KEY(공공데이터포털 공용 키)로만 읽는다.
+# 키가 없거나 호출이 실패하면 아무 것도 쓰지 않아 이전 data/aed.json 이 남는다.
+name: AED 위치 갱신
+
+on:
+  schedule:
+    - cron: '10 18 * * 0'   # 매주 월요일 03:10 KST
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: aed
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: AED 위치 받기
+        env:
+          PUBLIC_DATA_KEY: ${{ secrets.PUBLIC_DATA_KEY }}
+        run: python3 scripts/fetch_aed.py
+      - name: 바뀌었으면 커밋
+        run: |
+          if [ -n "$(git status --porcelain data/aed.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/aed.json
+            git commit -m "chore: AED 위치 갱신"
+            git pull --rebase --autostash
+            git push
+          else
+            echo "변경 없음"
+          fi

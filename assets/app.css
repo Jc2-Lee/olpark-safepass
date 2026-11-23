@@ -616,6 +616,15 @@ a { color: var(--accent); }
 .emg-how ol { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 12px; padding-left: 20px; list-style: decimal; font-size: .93rem; }
 .emg-how h2, .tel-card h2 { font-size: 1.1rem; }
 #view-emergency > .fine { margin-top: 14px; }
+.aed-card { grid-column: 1 / -1; }
+.aed-card h2 { font-size: 1.1rem; }
+.aed-lead { margin: 6px 0 12px; font-size: .93rem; }
+.aed-venues { margin-bottom: 6px; }
+.aed-card h3 { margin: 14px 0 2px; font-size: .9rem; font-weight: 800; color: var(--muted); }
+.aed-card ul { display: flex; flex-direction: column; }
+.aed-card li { padding: 10px 0; border-bottom: 1px solid var(--line-2); }
+.aed-none { margin: 8px 0; font-size: .9rem; }
+.aed-card > .fine { margin-top: 12px; }
 
 .doc-card { max-width: 860px; line-height: 1.7; }
 .doc-card h2 { font-size: 1.08rem; font-weight: 800; margin: 22px 0 8px; }

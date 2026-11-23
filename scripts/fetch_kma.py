@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """기상청 단기예보(VilageFcstInfoService_2.0)를 받아 data/kma.json 으로 저장한다.
 
-- 인증키는 코드·저장소에 넣지 않는다. 환경변수 KMA_SERVICE_KEY 로만 받는다
-  (GitHub Actions 에서는 저장소 Secrets 의 KMA_SERVICE_KEY).
+- 인증키는 코드·저장소에 넣지 않는다. 환경변수 PUBLIC_DATA_KEY 로만 받는다
+  (GitHub Actions 에서는 저장소 Secrets 의 PUBLIC_DATA_KEY — 공공데이터포털 계정 키 하나를
+  기상청·AED 등 활용신청한 API 모두에 쓴다).
 - 키가 없으면 아무 것도 쓰지 않고 정상 종료한다. 그러면 웹앱은 Open-Meteo 로 동작한다.
 - 표준 라이브러리만 쓴다.
 
@@ -173,10 +174,12 @@ def build(fc_items, nc_items, fbase, nbase, prev_lows):
 
 
 def main():
-    key = os.environ.get('KMA_SERVICE_KEY', '').strip()
+    key = os.environ.get('PUBLIC_DATA_KEY', '').strip()
     if not key:
-        print('KMA_SERVICE_KEY 가 없어 건너뜀 — 웹앱은 Open-Meteo 로 동작합니다.')
+        print('PUBLIC_DATA_KEY 가 없어 건너뜀 — 웹앱은 Open-Meteo 로 동작합니다.')
         return 0
+    if os.environ.get('GITHUB_ACTIONS'):
+        print(f'::add-mask::{key}')
     nx, ny = latlon_to_grid(*PARK)
     now = datetime.now(KST)
     fb, nb = fcst_base(now), ncst_base(now)

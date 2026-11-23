@@ -339,6 +339,7 @@
     renderMap();
     renderDetail();
     renderCare();
+    renderAed();
   }
 
   function renderCalendar() {
@@ -1461,6 +1462,61 @@
       </li>`).join('');
   }
 
+  /* AED: GitHub Actions(scripts/fetch_aed.py)가 매주 받아 둔 data/aed.json.
+     좌표는 등록 주소 기준이라 공원 안 여러 대가 한 점에 겹친다 → 거리 대신 설치 장소 이름으로 공연장을 맞춘다. */
+  const AED_VENUE_KW = {
+    dome: ['KSPO돔', '체조경기장'],
+    arena: ['핸드볼경기장', '티켓링크'],
+    hall: ['올림픽홀', '뮤즈라이브'],
+    woori: ['우리금융아트홀', '역도경기장'],
+    kart: ['K아트홀', 'K-아트홀', '태권도'],
+    muse: ['뮤즈라이브', '올림픽홀'],
+  };
+  const AED_OUTDOOR_KW = ['광장'];
+  async function loadAed() {
+    if (location.protocol === 'file:') return;
+    try {
+      const res = await fetch('data/aed.json', { cache: 'no-store' });
+      if (!res.ok) return;
+      const a = await res.json();
+      if (!Array.isArray(a.items) || !a.items.length) return;
+      state.aed = a;
+      renderAed();
+    } catch (e) { /* 카드 숨김 유지 */ }
+  }
+
+  function renderAed() {
+    const a = state.aed;
+    if (!a) return;
+    const venues = state.data.venues;
+    const sel = state.aedVenue || venueForDate(state.dateKey).key;
+    const norm = s => String(s || '').replace(/\s+/g, '');
+    const has = (it, kws) => kws.some(k => norm(it.place).includes(norm(k)));
+    const inPark = a.items.filter(it => /한국체육산업개발/.test(it.org));
+    const here = inPark.filter(it => has(it, AED_VENUE_KW[sel] || []));
+    const outdoor = inPark.filter(it => has(it, AED_OUTDOOR_KW) && !here.includes(it));
+    const row = it => `<li><span class="tel-n">${esc(it.place.replace(/\s+/g, ' '))}<small>${esc(it.org)}</small></span></li>`;
+    const vname = (venues.find(v => v.key === sel) || {}).name || '';
+
+    $('#aedVenues').innerHTML = venues.map(v =>
+      `<button type="button" data-v="${v.key}" aria-pressed="${v.key === sel}"><span>${esc(v.name)}</span></button>`).join('');
+    $$('#aedVenues button').forEach(b => b.onclick = () => {
+      state.aedVenue = b.dataset.v;
+      renderAed();
+      refocus(`#aedVenues [data-v="${b.dataset.v}"]`);
+    });
+    $('#aedList').innerHTML =
+      `<h3>${esc(vname)}</h3>`
+      + (here.length ? `<ul>${here.map(row).join('')}</ul>`
+        : `<p class="aed-none">설치 장소 이름에 ${esc(vname)}이(가) 들어간 등록 AED가 없어요. 가까운 안내데스크·보안요원에게 물어보세요.</p>`)
+      + (outdoor.length ? `<h3>공원 광장</h3><ul>${outdoor.map(row).join('')}</ul>` : '');
+    const asOf = a.fetched_at ? ` · ${esc(String(a.fetched_at).slice(0, 10))} 기준` : '';
+    const area = Array.isArray(a.districts) && a.districts.length ? a.districts.join('·') : '송파구';
+    $('#aedNote').innerHTML = `국립중앙의료원 AED 정보(공공데이터포털)${asOf} · 공원 중심 1.5km 안(${esc(area)} 등록분) ${nfmt(a.items.length)}대. `
+      + '설치 장소는 기관이 등록한 이름 그대로이고, 실제 비치·작동 여부는 현장에서 확인하세요.';
+    $('#aedCard').hidden = false;
+  }
+
   function renderSources() {
     const d = state.data;
     $('#sourceList').innerHTML = Object.entries(d.sources).map(([k, s]) => `
@@ -1542,6 +1598,7 @@
     setTab((location.hash || '#today').slice(1), { silent: true });
     loadLiveWeather();   // 실시간 기상 — 실패해도 스냅샷 예보로 계속 동작
     loadParkingLive();   // 실시간 주차 — data/parking_live.json 이 없으면 수집 시점 값 유지
+    loadAed();           // AED 위치 — data/aed.json 이 없으면 카드 숨김
     setInterval(() => { if (!document.hidden) loadLiveWeather(); }, 10 * 60 * 1000);
   }
 
