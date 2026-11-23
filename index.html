@@ -47,30 +47,48 @@
 
     <p class="brief-line" id="briefLine"></p>
 
-    <article class="card brief" id="brief" aria-label="오늘 혼잡 신호">
+    <!-- ① 차로 오실 때 (주차) — 어르신이 가장 먼저 찾는 정보 -->
+    <article class="card brief" id="brief" aria-labelledby="parkHd">
+      <h2 class="sec-hd" id="parkHd"><span class="sec-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M10 16.5v-9h3a2.6 2.6 0 0 1 0 5.2h-3"/></svg></span>차로 오실 때</h2>
       <p class="brief-date" id="briefDate">오늘</p>
       <div class="brief-main">
         <div class="lamp" id="briefLamp" data-g="safe" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
         <p class="brief-grade" id="briefGrade">—</p>
       </div>
       <p class="brief-sub" id="briefSub"></p>
+      <div class="pk-now">
+        <span class="pk-k" id="parkNowK">지금 주차장</span>
+        <b class="pk-v num" id="bParkV">—</b>
+        <span class="pk-s" id="bParkS">불러오는 중</span>
+      </div>
+      <p class="pk-avoid" id="parkAvoid" hidden></p>
       <p class="brief-go" id="briefGo"></p>
+      <a class="big-act on-navy" href="#map" data-tab-link="map" data-mapsel="lot:P7">지도에서 주차장(P7) 보기 <span aria-hidden="true">›</span></a>
     </article>
 
-    <ul class="brows" aria-label="오늘 핵심 정보">
+    <!-- ② 지하철·버스로 오실 때 -->
+    <article class="card transit" id="transitCard" aria-labelledby="trHd">
+      <h2 class="sec-hd" id="trHd"><span class="sec-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3.5" width="12" height="13" rx="3"/><path d="M6 11h12M9 20l1.5-3.5M15 20l-1.5-3.5"/></svg></span>지하철·버스로 오실 때</h2>
+      <ul class="tr-list">
+        <li><span class="tr-k">지하철</span><span class="tr-v" id="trSubV">올림픽공원역 3번 출구</span><span class="tr-s" id="trSubS">공원에 들어와서 걸어서 10분</span></li>
+        <li id="trElev" hidden><span class="tr-k">엘리베이터</span><span class="tr-v" id="trElevV"></span><span class="tr-s" id="trElevS"></span></li>
+        <li><span class="tr-k">버스</span><span class="tr-v" id="trBusV">동2문 정류장</span><span class="tr-s" id="trBusS"></span></li>
+      </ul>
+      <p class="tr-note">버스·지하철이 몇 분 뒤에 오는지는 이 화면에 없어요. 정류장 안내판이나 지도 앱에서 확인하세요.</p>
+      <a class="big-act" href="#map" data-tab-link="map" data-scroll="subwayCard">엘리베이터 타는 곳 자세히 보기 <span aria-hidden="true">›</span></a>
+    </article>
+
+    <h2 class="sec-sub">그 밖의 정보</h2>
+    <ul class="brows" aria-label="날씨와 가까운 AED">
       <li><a class="brow" href="#detail" data-tab-link="detail"><span class="bic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .4-8 5.5 5.5 0 0 0-10.6 1.5A3.3 3.3 0 0 0 7 18Z"/></svg></span><span class="bt"><b>날씨</b><span id="bWxS">불러오는 중</span></span><span class="bv num" id="bWxV">—</span></a></li>
-      <li><a class="brow" href="#detail" data-tab-link="detail"><span class="bic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M10 16.5v-9h3a2.6 2.6 0 0 1 0 5.2h-3"/></svg></span><span class="bt"><b>주차</b><span id="bParkS">불러오는 중</span></span><span class="bv num" id="bParkV">—</span></a></li>
-      <li><a class="brow" href="#emergency" data-tab-link="emergency"><span class="bic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.4A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/></svg></span><span class="bt"><b>가까운 AED</b><span id="bAedS">불러오는 중</span></span><span class="bv num" id="bAedV">—</span></a></li>
-      <li><a class="brow" href="#detail" data-tab-link="detail"><span class="bic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3.5" width="12" height="13" rx="3"/><path d="M6 11h12M9 20l1.5-3.5M15 20l-1.5-3.5"/></svg></span><span class="bt"><b>지하철 올림픽공원역</b><span>5호선 3번 출구 · 공원 진입 후 도보 10분</span></span><span class="bv">보기 ›</span></a></li>
+      <li><a class="brow" href="#emergency" data-tab-link="emergency"><span class="bic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.4A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/></svg></span><span class="bt"><b>가까운 심장충격기(AED)</b><span id="bAedS">불러오는 중</span></span><span class="bv num" id="bAedV">—</span></a></li>
     </ul>
 
     <div class="bmore" role="group" aria-label="더 보기">
-      <a href="#detail" data-tab-link="detail">혼잡·주차 상세</a>
+      <a href="#detail" data-tab-link="detail">날짜별 혼잡 보기</a>
       <a href="#map" data-tab-link="map">안전지도</a>
       <a href="#faq" data-tab-link="faq">자주 묻는 질문</a>
       <a href="#emergency" data-tab-link="emergency">긴급연락</a>
-      <a href="#sources" data-tab-link="sources">데이터 출처</a>
-      <a href="#terms" data-tab-link="terms">이용안내</a>
     </div>
   </section>
 

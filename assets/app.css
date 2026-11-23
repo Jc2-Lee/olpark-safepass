@@ -33,10 +33,10 @@
   --r-sm: 10px;
   --shadow: 0 1px 2px rgba(14, 26, 43, .05), 0 8px 24px -12px rgba(14, 26, 43, .14);
 
-  font-size: 16px;
+  font-size: 18px; /* 어르신 기준: 본문 18px */
   color-scheme: light;
 }
-:root[data-font="lg"] { font-size: 19px; }
+:root[data-font="lg"] { font-size: 21px; }
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: 80px; }
@@ -745,3 +745,112 @@ a { color: var(--accent); }
 }
 :root[data-contrast="high"] .brow, :root[data-contrast="high"] .bmore a { border: 2px solid #000; }
 .brief-line { font-size: .95rem; font-weight: 700; color: var(--ink-2); margin: 0 2px 10px; }
+
+/* ═══════════════════════════ 어르신 맞춤 (v6)
+   기준: 본문 18px(루트), 보조 글자 16px 이상, 누르는 곳 높이 48px 이상, 흰 바탕 글자 대비 7:1 이상.
+   오늘 화면 순서: 한 줄 결론 → ① 차로 오실 때(주차) → ② 지하철·버스 → 그 밖의 정보(날씨·AED). */
+:root { --muted: #475161; } /* 흰 바탕 대비 7.9:1 (기존 #5B6573 6.0:1) */
+
+/* 공통 글자 하한 */
+.eyebrow, .fine, .card-sub, .live-line, .faq-meta, .map-legend, .tag-legend, .cal-legend, .gantt-legend { font-size: .9rem; }
+.fine { line-height: 1.6; }
+.card h2 { font-size: 1.2rem; }
+
+/* 앱 바 버튼: 48px, 글자 있는 버튼만 */
+.bar-in { height: 68px; }
+.icon-btn, .emg-btn { height: 48px; font-size: .85rem; border-width: 1.5px; }
+.nav-btn { font-size: 1rem; min-height: 48px; }
+
+/* 오늘 — 맨 위 한 줄 결론 */
+.brief-line { font-size: 1.3rem; font-weight: 800; color: var(--ink); line-height: 1.4; margin: 0 2px 4px; }
+
+/* 섹션 머리글 (아이콘 + 글자) */
+.sec-hd { display: flex; align-items: center; gap: 10px; font-size: 1.3rem !important; font-weight: 800; letter-spacing: -0.03em; }
+.sec-ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0; background: var(--accent-soft); color: var(--accent); }
+.sec-ic svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.brief .sec-ic { background: #fff; color: var(--navy); }
+.sec-sub { font-size: 1.1rem; font-weight: 800; color: var(--ink); margin: 10px 2px -6px; }
+
+/* ① 주차 카드 */
+.brief { gap: 12px; }
+.brief-date { font-size: .95rem; color: #D5DDE8; }
+.brief-sub { font-size: 1rem; color: #D5DDE8; }
+.brief-grade { font-size: 2.2rem; }
+.pk-now { background: #fff; color: var(--ink); border-radius: var(--r-md); padding: 14px 16px; display: grid; gap: 2px; }
+.pk-k { font-size: .95rem; font-weight: 800; color: var(--ink-2); }
+.pk-v { font-size: 1.9rem; font-weight: 800; line-height: 1.2; }
+.pk-v.is-safe { color: var(--safe); } .pk-v.is-caution { color: var(--caution); } .pk-v.is-busy { color: var(--busy); } .pk-v.is-danger { color: var(--danger); }
+.pk-s { font-size: .9rem; color: var(--muted); font-weight: 600; }
+.pk-avoid { background: #FFF3B0; color: #3D2E00; border-radius: var(--r-md); padding: 12px 16px; font-size: 1.05rem; font-weight: 700; }
+.pk-avoid b { margin-right: 6px; }
+.pk-avoid small { font-size: .85rem; font-weight: 600; }
+.brief-go { margin-top: 0; font-size: 1.1rem; padding: 14px 16px; border-radius: var(--r-md); }
+
+/* 큰 이동 버튼 — 화면마다 하나 */
+.big-act { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; padding: 12px 16px; border-radius: var(--r-md); background: var(--navy); color: #fff; font-size: 1.05rem; font-weight: 800; text-decoration: none; text-align: center; }
+.big-act.on-navy { background: transparent; border: 2px solid #fff; }
+.big-act:hover { filter: brightness(1.12); }
+
+/* ② 지하철·버스 카드 */
+.transit { display: flex; flex-direction: column; gap: 14px; }
+.tr-list { display: flex; flex-direction: column; }
+.tr-list li { display: grid; grid-template-columns: 5.2em 1fr; gap: 2px 12px; padding: 14px 0; border-top: 1px solid var(--line); }
+.tr-list li:first-child { border-top: 0; padding-top: 4px; }
+.tr-list li[hidden] { display: none; }
+.tr-k { grid-row: span 2; font-size: 1rem; font-weight: 800; color: var(--accent); padding-top: 1px; }
+.tr-v { font-size: 1.15rem; font-weight: 800; color: var(--ink); }
+.tr-v em, .pk-avoid em { font-style: normal; background: #FFF3B0; padding: 0 4px; border-radius: 4px; }
+.tr-s { font-size: 1rem; color: var(--ink-2); line-height: 1.5; }
+.tr-s b { font-weight: 800; color: var(--ink); }
+.tr-note { font-size: .95rem; color: var(--ink-2); background: var(--paper); border-radius: var(--r-sm); padding: 10px 14px; }
+
+/* 그 밖의 정보 */
+.brow { min-height: 72px; padding: 16px; }
+.bt b { font-size: 1.05rem; }
+.bt span { font-size: .95rem; color: var(--ink-2); }
+.bv { font-size: 1.25rem; }
+.bic { width: 44px; height: 44px; }
+.bmore a { min-height: 56px; font-size: 1rem; color: var(--ink); border-width: 1.5px; }
+@media (min-width: 900px) {
+  #view-today { max-width: 720px; margin: 0 auto; width: 100%; }
+  .bmore { grid-template-columns: repeat(4, 1fr); }
+}
+
+/* 안전지도 */
+.map-view button { font-size: 1rem; min-height: 48px; padding: 10px 18px; }
+.map-legend { color: var(--ink-2); gap: 8px 14px; }
+
+/* 자주 묻는 질문: 세로 아코디언 유지, 글자·누르는 곳만 키움 */
+.faq-group > summary { min-height: 60px; font-size: 1.1rem; }
+.faq-group > summary small { font-size: .9rem; }
+.faq-item summary { font-size: 1.02rem; min-height: 56px; padding-top: 16px; padding-bottom: 16px; }
+.faq-item .a { font-size: 1rem; line-height: 1.7; }
+.search input { font-size: 1rem; }
+
+/* 모바일 */
+@media (max-width: 760px) {
+  .wrap { padding: 18px 16px 120px; }
+  .bar-in { padding: 0 12px; gap: 8px; }
+  .brand-txt small { display: none; }
+  .bar-actions .emg-btn { display: none; } /* 긴급은 아래 탭에 글자와 함께 있음 */
+  .tab-btn { font-size: .85rem; min-height: 60px; }
+  .tab-btn svg { width: 26px; height: 26px; }
+  .brief { padding: 18px; }
+  .card.transit { padding: 18px; }
+  .brief-line { font-size: 1.2rem; }
+  .faq-group > summary { font-size: 1.05rem; }
+}
+
+:root[data-contrast="high"] .pk-now, :root[data-contrast="high"] .pk-avoid, :root[data-contrast="high"] .tr-note { border: 2px solid #000; }
+:root[data-contrast="high"] .big-act { background: #000; border: 2px solid #fff; }
+@media (max-width: 760px) {
+  .tr-list li { grid-template-columns: 1fr; gap: 4px; }
+  .tr-k { grid-row: auto; font-size: .95rem; }
+}
+
+/* v6 글자·누르는 곳 하한 보강 (지도 상세·지하철 카드·푸터) */
+.detail-kicker, .detail-note, .sub-k small, .sub-s, .detail-big span { font-size: .9rem; }
+.foot-nav a { display: inline-flex; align-items: center; min-height: 44px; font-size: .95rem; }
+.brand { min-height: 48px; }
+.pk-now[hidden] { display: none; }
+.map-svg .hit { fill: transparent; stroke: none; } /* 누르는 범위만 넓힘(보이지 않음) */
