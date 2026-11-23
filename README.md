@@ -61,7 +61,7 @@ scripts/fetch_parking.py  실시간 주차현황 받기
 1. [공공데이터포털](https://www.data.go.kr/data/15084084/openapi.do)에 로그인해 ‘기상청_단기예보 조회서비스’ 활용신청을 합니다.
 2. 마이페이지에서 일반 인증키(Decoding)를 복사합니다.
 3. GitHub 저장소 Settings → Secrets and variables → Actions → New repository secret: 이름 `KMA_SERVICE_KEY`, 값에 키를 붙여 넣습니다.
-4. `.github/workflows/kma-forecast.yml`의 `schedule` 두 줄 주석을 풀어 3시간마다 자동 실행되게 합니다(지금은 꺼 둔 상태).
+4. `.github/workflows/kma-forecast.yml`이 단기예보 발표 20분 뒤(하루 8번) 자동 실행됩니다.
 5. Actions 탭 → ‘기상청 단기예보 갱신’ → Run workflow로 한 번 실행해 `data/kma.json`이 생기는지 확인합니다.
 
 - 현재 강수(`precipitation > 0`)·우설 코드(WMO) 또는 오늘 남은 시간의 강수확률 60% 이상이면 **우천**, 현재 기온 33℃ 이상이면 **폭염**, 기상청 한파주의보 기준(10~4월, 아침 최저기온이 전날보다 10℃ 이상 내려 3℃ 이하 또는 -12℃ 이하가 2일 이상 지속, [기상특보 발표기준](https://www.weather.go.kr/w/forecast/guide/standard.do))을 충족하면 **한파**로 판정해 위험도를 1단계 올리고(우천은 모든 이용자, 폭염·한파는 교통약자 모드), 동선·대기 안내를 바꿉니다.
