@@ -93,17 +93,18 @@
           <p class="who-q" id="whoQ">누구와 가세요?</p>
           <div class="who-seg" id="whoSeg" role="group" aria-labelledby="whoQ"></div>
         </div>
-
-        <div class="why">
-          <p class="why-t">이 등급이 나온 이유</p>
-          <ol class="why-list" id="whyList"></ol>
-        </div>
       </article>
 
-      <article class="card plan" aria-labelledby="planTitle">
+      <article class="card plan" id="plan" aria-labelledby="planTitle">
         <h2 id="planTitle">이렇게 오세요</h2>
+        <div class="persona-banner" id="personaBanner" aria-live="polite" hidden></div>
         <ol class="plan-list" id="planList"></ol>
         <div class="facts" id="facts" aria-label="지금 확인한 수치"></div>
+      </article>
+
+      <article class="card why-card" aria-labelledby="whyT">
+        <p class="why-t" id="whyT">이 등급이 나온 이유</p>
+        <ol class="why-list" id="whyList"></ol>
       </article>
     </div>
 
@@ -130,7 +131,7 @@
   <section class="view" id="view-map" aria-labelledby="mapTitle" hidden>
     <div class="view-head">
       <div>
-        <p class="eyebrow">주차장 · 공연장 · 출입문 · 대피로</p>
+        <p class="eyebrow">주차장 · 공연장 · 출입문 · 지하철역</p>
         <h1 id="mapTitle">안전지도</h1>
       </div>
       <p class="live-line" id="mapLive"></p>
@@ -138,14 +139,18 @@
 
     <div class="map-layout">
       <article class="card map-box">
-        <div class="map-wrap">
-          <svg id="parkMap" class="map-svg" viewBox="0 0 900 700" role="group" aria-label="올림픽공원 주차장·공연장 약도. 주차장이나 공연장을 누르면 오른쪽에 요약이 나옵니다."></svg>
+        <div class="map-view" id="mapView" role="group" aria-label="지도 범위">
+          <button type="button" data-view="zoom" aria-pressed="false">공연장 주변</button>
+          <button type="button" data-view="all" aria-pressed="false">공원 전체</button>
         </div>
-        <p class="map-legend"><span class="lg-dot"></span>출입문 <span class="lg-sq"></span>주차장 <span class="lg-ring"></span>공연장 <span class="lg-line"></span>대피로 <span class="lg-route"></span>추천 진입</p>
+        <div class="map-wrap">
+          <svg id="parkMap" class="map-svg" viewBox="0 0 900 650" role="group" aria-label="올림픽공원 주차장·공연장 약도. 주차장이나 공연장을 누르면 오른쪽에 요약이 나옵니다."></svg>
+        </div>
+        <p class="map-legend"><i class="lg-item"><span class="lg-dot"></span>출입문</i> <i class="lg-item"><span class="lg-sq"></span>주차장</i> <i class="lg-item"><span class="lg-vpt"></span>공연장</i> <i class="lg-item"><span class="lg-ring"></span>오늘 공연장</i> <i class="lg-item"><span class="lg-stn"></span>지하철역</i> <i class="lg-item"><span class="lg-route"></span>추천 진입</i> <i class="lg-item"><span class="lg-est"></span>점선·* = 위치 추정</i></p>
       </article>
       <aside class="card detail" id="mapDetail" aria-live="polite"></aside>
     </div>
-    <p class="fine">실제 축척이 아닌 위치 관계를 단순화한 약도예요. 현장 안내도와 함께 확인하세요.</p>
+    <p class="fine">공연장·지하철역·호수·광장은 OpenStreetMap 좌표로, 북2문·서1문·남2문은 인근 공공자전거 대여소 좌표로 그린 근사 위치예요. 주차장 번호 위치(P7 제외), 동2문·서2문·남3문·남4문, 뮤즈라이브는 공식 좌표를 확인하지 못한 추정 위치(*·점선)이고, 공원 경계선은 개략선이에요. 현장 안내도와 함께 확인하세요.</p>
   </section>
 
   <!-- ───────────────────────── 탭 3 · 맞춤·기상 -->

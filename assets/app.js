@@ -29,6 +29,8 @@
   const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
   const fmtMin = m => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
   const nfmt = n => (n == null ? '—' : Number(n).toLocaleString('ko-KR'));
+  // PC·모바일 전용 빌드는 화면 폭과 무관하게 레이아웃을 고정한다(window.__LAYOUT__).
+  const vw = () => (window.__LAYOUT__ === 'mobile' ? 390 : window.__LAYOUT__ === 'pc' ? 1280 : window.innerWidth);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   const COND = {
@@ -248,7 +250,7 @@
       b.addEventListener('click', e => {
         e.preventDefault();
         setTab(b.dataset.tabLink);
-        if (window.innerWidth <= 760) window.scrollTo({ top: 0 });
+        if (vw() <= 760) window.scrollTo({ top: 0 });
       });
     });
     window.addEventListener('hashchange', () => {
@@ -261,6 +263,11 @@
   const ICON = {
     clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     route: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="6" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.4 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    park: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 16.5v-9h3a2.6 2.6 0 0 1 0 5.2h-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    bag: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="8" width="15" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+    wheel: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="4.6" r="1.8" fill="currentColor"/><path d="M11 8v5.5h5.2l2.3 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8.2 11.2a5 5 0 1 0 6.9 6.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    stroller: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h2.2l1.6 8.5h10.4a6 6 0 0 0-6-6H9.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12.2 7.5V3.6a6 6 0 0 1 6 6v3.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="9" cy="18.5" r="1.9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="16.5" cy="18.5" r="1.9" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+    senior: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="4.6" r="1.9" fill="currentColor"/><path d="M10 8.2 8.6 14l-2.4 6.2M9.4 11.5l3.2 2 1.6-1.6M10.2 14.5l2.4 5.7M16.6 12.6V20.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M16.6 12.6a1.6 1.6 0 0 0-3.2 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     exit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l4-4-4-4M14 12H4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   };
   /* 버튼 묶음을 다시 그린 뒤 키보드 포커스를 방금 누른 버튼으로 되돌린다. */
@@ -346,13 +353,21 @@
   }
 
   function renderWho() {
+    const WHO_IC = { wheel: 'wheel', stroller: 'stroller', senior: 'senior' };
     $('#whoSeg').innerHTML = PERSONAS.map(x =>
-      `<button type="button" data-p="${x.k}" aria-pressed="${state.persona === x.k}">${x.label}</button>`).join('');
+      `<button type="button" data-p="${x.k}" aria-pressed="${state.persona === x.k}">${WHO_IC[x.k] ? ICON[WHO_IC[x.k]] : ''}${x.label}</button>`).join('');
     $$('#whoSeg button').forEach(b => b.onclick = () => {
       state.persona = b.dataset.p;
       renderToday();
       renderCare();
       refocus(`#whoSeg [data-p="${b.dataset.p}"]`);
+      // 모바일: 동행 칩과 맞춤 안내가 한 화면에 들어오도록 칩 위치로 맞춘다.
+      if (vw() <= 760) {
+        const who = $('#whoSeg');
+        const bar = $('.app-bar');
+        const top = who.getBoundingClientRect().top + window.scrollY - (bar ? bar.offsetHeight : 56) - 8;
+        window.scrollTo({ top, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      }
     });
   }
 
@@ -395,7 +410,8 @@
     // 신호 카드
     const signal = $('#signal');
     setGradeVars(signal, g.key);
-    setGradeVars($('.plan'), g.key);
+    setGradeVars($('#plan'), g.key);
+    setGradeVars($('.why-card'), g.key);
     $('#lamp').dataset.g = g.key;
     $('#todayDate').textContent = `${+dateKey.slice(5, 7)}월 ${+dateKey.slice(8, 10)}일 ${wd(dateKey)}요일` + (dateKey === TODAY ? ' · 오늘' : '');
     $('#todayLive').innerHTML = liveBadgeHTML();
@@ -490,17 +506,50 @@
         : { ic: 'clock', k: '도착', v: '언제 와도 여유로워요', s: '이 날은 예정된 공연이 없어요' });
     }
 
-    // 2. 이동·주차
-    if (p === 'wheel') {
-      items.push({ ic: 'route', k: '이동 · 휠체어', v: '동2문 휠체어 진입로', s: '그래피티의 벽 주차장 → 올림픽공원역 쪽 경사로 · 복지카드 주차 50%' });
+    // 2. 이동·주차 — 교통약자(휠체어·유모차·고령자)는 맞춤 안내 2줄로 바꾼다.
+    //    시설·요금 문구는 맞춤·기상 탭(renderPersona)과 같은 공식 안내(FAQ·주차 안내) 기준, 대기 장소는 대피·쉼터 데이터 기준.
+    const care = {
+      wheel: {
+        label: '휠체어 이용자', ic: 'wheel',
+        items: [
+          { ic: 'route', k: '진입로', v: '동2문 휠체어 진입로로 들어오세요', s: '만남의 광장 방면 · 동2문 → 그래피티의 벽 주차장 → 올림픽공원역 쪽 경사로' },
+          { ic: 'park', k: '주차 · 혜택', v: '장애인 주차구역 · 주차요금 <em>50%</em>', s: '장애인 복지카드 제시 · 주차구역 위치는 각 주차장 안내문 확인' },
+        ],
+        note: '엘리베이터 정보는 공식 안내에 없어요. 휠체어 지정석은 현장 안내원에게 요청하세요.',
+      },
+      stroller: {
+        label: '유모차 동반', ic: 'stroller',
+        items: [
+          { ic: 'park', k: '주차', v: '지하 연결 주차장 <em>P2</em>(올림픽홀 지하)', s: '소마미술관 지하 · 서2문 지하주차장도 가능 — 비·추위에 유리' },
+          { ic: 'bag', k: '보관', v: '물품보관소 공연 <em>1시간 전</em>부터', s: '메인로비·객석 1층 · 종료 30분 후까지 운영' },
+        ],
+        note: '유아 놀이방은 운영하지 않고, 수유실은 공식 안내가 없어요.',
+      },
+      senior: {
+        label: '고령자 동반', ic: 'senior',
+        items: [
+          { ic: 'park', k: '주차', v: `<em>${esc(lotId)}</em> 주차 후 ${esc(walk)}`, s: `공연장에서 가장 가까운 주차장${cap ? ` (${nfmt(cap)}면)` : ''} · ${gate} 방면` },
+          { ic: 'bag', k: '혜택 · 도움', v: '해당 시 국가유공자·보훈대상자 주차 <em>50%</em>', s: '휠체어 대여 등 편의 제공 여부는 안내센터에 확인' },
+        ],
+        note: '오래 걷기 힘들면 공연장 로비·카페에서 대기하세요.',
+      },
+    }[p];
+    if (care) {
+      const busyDay = main && (g.key === 'danger' || g.key === 'busy');
+      care.items.forEach(it => {
+        let sub = it.s;
+        // 우천: 주차 항목에 지하주차장 안내를 덧붙인다(유모차는 이미 지하주차장을 권하므로 생략).
+        if (it.ic === 'park' && risk.mode === 'rain' && p !== 'stroller') sub += ' · 비 오면 지하주차장(P2·소마미술관 지하)도 고려, 20분 일찍';
+        // 혼잡·매우 혼잡일: 주차 항목에 만차 경고를 붙인다(일반 안내의 '만차 가능성 높음'과 같은 판단).
+        if (it.ic === 'park' && busyDay) sub += ' · 만차 가능성 높음 — 일찍 도착하세요';
+        items.push({ ...it, s: sub, care: true });
+      });
     } else if (risk.mode === 'rain') {
       items.push({ ic: 'route', k: '이동 · 우천', v: '지하주차장 먼저 (P2·소마미술관 지하)', s: '실내로 바로 이어져요 · 입차 지연 감안해 20분 일찍' });
-    } else if (p === 'stroller') {
-      items.push({ ic: 'route', k: '이동 · 유모차', v: '지하 연결 주차장 P2 (올림픽홀 지하)', s: '물품보관소는 공연 1시간 전부터 · 유아 놀이방은 없어요' });
     } else if (main && (g.key === 'danger' || g.key === 'busy')) {
       items.push({ ic: 'route', k: '이동', v: '지하철 5·9호선 올림픽공원역', s: `3번 출구 → ${v.name} 도보 10분 · 주차장 만차 가능성 높음` });
     } else {
-      items.push({ ic: 'route', k: p === 'senior' ? '이동 · 고령자' : '주차', v: `${lotId} 주차장${cap ? ` ${nfmt(cap)}면` : ''}`, s: `${v.name}까지 ${walk} · ${gate} 진입${p === 'senior' ? ' · 국가유공자 주차 50%' : ''}` });
+      items.push({ ic: 'route', k: '주차', v: `${lotId} 주차장${cap ? ` ${nfmt(cap)}면` : ''}`, s: `${v.name}까지 ${walk} · ${gate} 진입` });
     }
 
     // 3. 귀가
@@ -514,7 +563,19 @@
       items.push({ ic: 'exit', k: '도움이 필요하면', v: '안내센터 02-2180-3564~5', s: '평화의 광장 · 유실물·시설 안내' });
     }
 
-    $('#planList').innerHTML = items.map(it => `<li${it.warn ? ' class="is-warn"' : ''}>
+    // 교통약자 맞춤 강조: 배너 + 맞춤 항목 하이라이트 + 확인 안내
+    const plan = $('#plan');
+    plan.classList.toggle('is-persona', !!care);
+    const banner = $('#personaBanner');
+    banner.hidden = !care;
+    const bannerHTML = care ? `<span class="pb-ic">${ICON[care.ic]}</span>
+      <span class="pb-txt"><b>${care.label} 맞춤 동선 <span class="pb-grade">${esc(GRADE_TEXT[g.key])} ${risk.occ.pct}%</span></b>
+      <small>${esc(care.note)}${risk.adj && risk.grade.key !== 'danger' ? ` ${{ rain: '비', heat: '폭염', cold: '한파' }[risk.mode] || '날씨'} 때문에 위험도를 한 단계 올렸어요.` : ''} 문의 <a href="tel:0221803564">안내센터 02-2180-3564~5</a></small></span>` : '';
+    if (banner.innerHTML !== bannerHTML) banner.innerHTML = bannerHTML;
+    $('#planTitle').textContent = care ? `${care.label}, 이렇게 오세요` : '이렇게 오세요';
+    $('#planTitle').classList.toggle('sr-only', !!care);
+
+    $('#planList').innerHTML = items.map(it => `<li class="${[it.warn ? 'is-warn' : '', it.care ? 'is-care' : ''].join(' ').trim()}">
       <span class="plan-ic">${ICON[it.ic]}</span>
       <div><p class="plan-k">${esc(it.k)}</p><p class="plan-v">${it.v}</p><p class="plan-s">${esc(it.s)}</p></div>
     </li>`).join('');
@@ -595,112 +656,159 @@
     $('#chartConcl').innerHTML = `<b>${t1}~${t2}</b>에 가장 붐벼요. 공연 ${minBefore}분 전(${hm})까지 도착하세요.`;
   }
 
-  /* ─────────────────────────────── 안전지도 */
-  const MAP = {
-    gates: [
-      { id: '서2문', x: 70, y: 215 },
-      { id: '서1문', x: 70, y: 455 },
-      { id: '북2문', x: 355, y: 58 },
-      { id: '동2문', x: 830, y: 255 },
-      { id: '남2문', x: 742, y: 620 },
-      { id: '남3문', x: 468, y: 620 },
-      { id: '남4문', x: 205, y: 620 },
-    ],
-    lots: [
-      { id: 'P4', x: 330, y: 150 },
-      { id: 'P5', x: 534, y: 196 },
-      { id: 'P11', x: 700, y: 152 },
-      { id: 'P2', x: 742, y: 312 },
-      { id: 'P6', x: 788, y: 396 },
-      { id: 'P7', x: 640, y: 540 },
-      { id: 'P1', x: 600, y: 588 },
-    ],
+  /* ─────────────────────────────── 안전지도
+     공연장·역·호수 등은 OpenStreetMap(2026-11 조회) 좌표. 북2문·서1문·남2문은 공공자전거 대여소 좌표 기준 근사.
+     est: true 는 공식 좌표를 확인하지 못한 추정 위치.
+     */
+  const GEO = {
     venues: [
-      { key: 'dome', id: 'KSPO DOME', x: 556, y: 268, w: 150 },
-      { key: 'hall', id: '올림픽홀', x: 648, y: 360, w: 118 },
-      { key: 'arena', id: '라이브 아레나', x: 734, y: 442, w: 150 },
-      { key: 'woori', id: '우리금융아트홀', x: 566, y: 472, w: 180 },
-      { key: 'kart', id: 'K-아트홀', x: 452, y: 420, w: 118 },
-      { key: 'muse', id: '뮤즈라이브', x: 444, y: 516, w: 118 },
+      { key: 'dome', id: 'KSPO DOME', lat: 37.51923, lon: 127.12747, lx: 92, ly: -6 },
+      { key: 'arena', id: '라이브 아레나', lat: 37.51735, lon: 127.12640, lx: -112, ly: -14 },
+      { key: 'woori', id: '우리금융아트홀', lat: 37.51673, lon: 127.12505, lx: -110, ly: 30 },
+      { key: 'kart', id: 'K-아트홀', lat: 37.51649, lon: 127.12783, lx: 58, ly: -58 },
+      { key: 'hall', id: '올림픽홀', lat: 37.51473, lon: 127.12759, lx: 82, ly: 8 },
+      { key: 'muse', id: '뮤즈라이브', lat: 37.51473, lon: 127.12759, lx: 4, ly: 72, est: true, note: '올림픽홀 건물 안(추정)' },
     ],
-    paths: [
-      'M355,58 L355,124 L430,186 L470,232',
-      'M830,255 L760,268 L690,280 L632,272',
-      'M742,620 L690,560 L650,512 L608,492',
-      'M468,620 L455,572 L444,548',
-      'M205,620 L300,560 L380,470 L392,432',
-      'M70,455 L200,450 L330,436 L392,426',
-      'M70,215 L200,210 L282,176 L296,162',
+    // 주차장 번호와 위치: P7만 OSM 번호와 공식 번호가 일치. 나머지는 공식 '인접 시설' 옆에 둔 추정 위치.
+    lots: [
+      { id: 'P5', lat: 37.5206, lon: 127.1270, est: true },
+      { id: 'P4', lat: 37.5223, lon: 127.1284, est: true },
+      { id: 'P6', lat: 37.5183, lon: 127.1255, est: true },
+      { id: 'P7', lat: 37.51520, lon: 127.12557 },
+      { id: 'P2', lat: 37.5139, lon: 127.1262, est: true },
+      { id: 'P1', lat: 37.5156, lon: 127.1290, est: true },
+      { id: 'P11', lat: 37.5133, lon: 127.1303, est: true },
     ],
+    // 북2문·서1문·남2문: 서울시 공공자전거 대여소 이름·좌표 기준 근사. 나머지는 공식 안내문 기준 추정.
+    gates: [
+      { id: '북2문', lat: 37.5238, lon: 127.1278, ls: 'n' },
+      { id: '서1문', lat: 37.52022, lon: 127.11457, ls: 'e' },
+      { id: '남2문', lat: 37.51424, lon: 127.12307, ls: 's' },
+      { id: '동2문', lat: 37.5168, lon: 127.1300, est: true, ls: 'e' },
+      { id: '서2문', lat: 37.5226, lon: 127.1158, est: true, ls: 'e' },
+      { id: '남3문', lat: 37.5146, lon: 127.1196, est: true, ls: 's' },
+      { id: '남4문', lat: 37.5164, lon: 127.1170, est: true, ls: 'e' },
+    ],
+    stations: [
+      { id: '올림픽공원역', line: '5·9', lat: 37.51615, lon: 127.13093, pos: 'br' },
+      { id: '몽촌토성역', line: '8', lat: 37.51753, lon: 127.11267, pos: 'ar' },
+      { id: '한성백제역', line: '9', lat: 37.51667, lon: 127.11621, pos: 'bl' },
+    ],
+    places: [
+      { id: '88잔디마당', lat: 37.51897, lon: 127.12500, kind: 'lawn' },
+      { id: '88호수', lat: 37.52225, lon: 127.12588, kind: 'lake' },
+      { id: '몽촌호(몽촌해자)', lat: 37.52009, lon: 127.11804, kind: 'moat' },
+      { id: '몽촌토성', lat: 37.52274, lon: 127.11871, kind: 'text' },
+      { id: '평화의광장', lat: 37.51838, lon: 127.11571, kind: 'text', dy: -20 },
+      { id: '소마미술관', lat: 37.51687, lon: 127.11805, kind: 'small', dy: -12 },
+      { id: '한성백제박물관', lat: 37.51545, lon: 127.12072, kind: 'small' },
+      { id: '장미광장', lat: 37.51291, lon: 127.12760, kind: 'small', dy: 30 },
+    ],
+    // 공원 경계: 출입문 위치를 이은 개략선(실측 경계 아님)
+    outline: [[37.5229, 127.1146], [37.5243, 127.1200], [37.5243, 127.1272], [37.5233, 127.1300], [37.5174, 127.1307],
+      [37.5129, 127.1292], [37.5126, 127.1250], [37.5139, 127.1226], [37.5143, 127.1196], [37.5162, 127.1164], [37.5195, 127.1143]],
+  };
+  // 위경도 → viewBox(900×700). 경도 1°와 위도 1°의 실제 거리 비(cos 37.52°)를 맞춰 왜곡 없이 투영.
+  const PX = (lat, lon) => ({ x: Math.round(30 + (lon - 127.1120) * 38000), y: Math.round(40 + (37.5245 - lat) * 47920) });
+  const withXY = o => ({ ...o, ...PX(o.lat, o.lon) });
+  const MAP = {
+    venues: GEO.venues.map(withXY),
+    lots: GEO.lots.map(withXY),
+    gates: GEO.gates.map(withXY),
   };
 
   const isMainVenue = key => venueForDate(state.dateKey).key === key;
+  const textW = (t, fs) => [...t].reduce((w, c) => w + (/[가-힣]/.test(c) ? fs : c === ' ' ? fs * 0.3 : fs * 0.62), 0);
 
   function renderMap() {
     const d = state.data;
     const sel = state.mapSel;
+    if (!state.mapView) state.mapView = vw() <= 760 ? 'zoom' : 'all';
+    const zoom = state.mapView === 'zoom';
+    const VB = zoom ? [290, 30, 610, 630] : [0, 0, 900, 650];
+    $('#parkMap').setAttribute('viewBox', VB.join(' '));
+    $$('#mapView button').forEach(bt => bt.setAttribute('aria-pressed', String(bt.dataset.view === state.mapView)));
+    const big = !zoom && vw() <= 760;  // 폰에서 공원 전체를 볼 때는 글자를 키운다(지도가 화면 폭에 맞춰 줄어들기 때문)
+    const F = big ? { v: 25, l: 22, g: 21, p: 21, s: 18, st: 20 } : { v: 19, l: 17, g: 16, p: 17, s: 14, st: 16 };
     let s = '';
 
-    s += '<defs><marker id="evacArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#E2A23C"/></marker></defs>';
+    // 공원 바탕(개략 경계)
+    const ol = GEO.outline.map(([a, b]) => PX(a, b));
+    s += `<path class="park" d="M${ol.map(p => `${p.x},${p.y}`).join(' L')} Z"/>`;
 
-    // 공원 바탕
-    s += '<rect class="park" x="70" y="58" width="760" height="562" rx="64"/>';
-    s += '<path class="water" d="M188,246 C246,200 384,198 432,244 C470,280 452,352 388,378 C326,402 238,388 198,346 C164,310 156,278 188,246 Z"/>';
-    s += '<text class="lbl" x="310" y="300" text-anchor="middle">몽촌해자</text>';
-    s += '<rect class="lawn" x="524" y="100" width="186" height="86" rx="26"/>';
-    s += '<text class="lbl" x="617" y="148" text-anchor="middle">잔디마당</text>';
-
-    // 보행 동선
-    MAP.paths.forEach(p => { s += `<path class="path" d="${p}"/>`; });
-
-    // 대피로
-    s += '<path class="evac" marker-end="url(#evacArrow)" d="M556,244 L556,150 L392,104"/>';
-    s += '<path class="evac" marker-end="url(#evacArrow)" d="M708,462 L740,560 L742,606"/>';
+    // 물·잔디·지명
+    GEO.places.forEach(p => {
+      const { x, y } = PX(p.lat, p.lon);
+      if (p.kind === 'moat') s += `<ellipse class="water" cx="${x}" cy="${y}" rx="62" ry="22" transform="rotate(-18 ${x} ${y})"/>`;
+      if (p.kind === 'lake') s += `<ellipse class="water" cx="${x}" cy="${y}" rx="34" ry="17"/>`;
+      if (p.kind === 'lawn') s += `<ellipse class="lawn" cx="${x}" cy="${y}" rx="54" ry="30"/>`;
+      const fs = p.kind === 'small' ? F.s : F.p;
+      const dy = p.dy != null ? p.dy : p.kind === 'moat' || p.kind === 'lake' ? 42 : 6;
+      s += `<text class="lbl${p.kind === 'small' ? ' is-small' : ''}" x="${x}" y="${y + dy}" text-anchor="middle" font-size="${fs}">${p.id}</text>`;
+    });
 
     // 선택 지점 → 진입 동선 (핀보다 아래에 그린다)
     const route = routeForSel();
     if (route) s += `<path class="route" d="${route}"/>`;
 
-    // 지하철역
-    s += `<g><rect class="stn" x="592" y="648" width="214" height="42" rx="21"/>
-      <circle class="stn-badge" cx="616" cy="669" r="13"/>
-      <text class="stn-badge-lbl" x="616" y="674" text-anchor="middle" font-size="10">5·9</text>
-      <text class="stn-lbl" x="638" y="675" font-size="15">올림픽공원역</text></g>`;
-    s += `<g><rect class="stn" x="52" y="648" width="200" height="42" rx="21"/>
-      <circle class="stn-badge" cx="76" cy="669" r="13"/>
-      <text class="stn-badge-lbl" x="76" y="674" text-anchor="middle" font-size="12">8</text>
-      <text class="stn-lbl" x="98" y="675" font-size="15">몽촌토성역</text></g>`;
+    // 지하철역: 점은 실제 역 위치, 이름표는 pos(br 오른쪽 아래 · ar 오른쪽 위 · bl 왼쪽 아래)
+    GEO.stations.forEach(st => {
+      const { x, y } = PX(st.lat, st.lon);
+      const w = textW(st.id, F.st) + 44, h = 36;
+      const bx = st.pos === 'bl' ? x - w + 16 : x - 16;
+      const by = st.pos === 'ar' ? y - h - 14 : y + 14;
+      s += `<g><rect class="stn" x="${bx}" y="${by}" width="${w}" height="${h}" rx="18"/>
+        <circle class="stn-badge" cx="${bx + 18}" cy="${by + 18}" r="13"/>
+        <text class="stn-badge-lbl" x="${bx + 18}" y="${by + 22}" text-anchor="middle" font-size="${st.line.length > 1 ? 10 : 12}">${st.line}</text>
+        <text class="stn-lbl" x="${bx + 36}" y="${by + 18 + F.st * 0.36}" font-size="${F.st}">${st.id}</text>
+        <circle class="stn-pt" cx="${x}" cy="${y}" r="6"/></g>`;
+    });
 
-    // 출입문
+    // 출입문 (점선 = 위치 추정)
     MAP.gates.forEach(g => {
-      s += `<circle class="gate-dot" cx="${g.x}" cy="${g.y}" r="7"/>`;
-      const anchor = g.x > 700 ? 'end' : g.x < 100 ? 'start' : 'middle';
-      const dx = g.x > 700 ? -14 : g.x < 100 ? 14 : 0;
-      const dy = g.y > 600 ? -16 : g.y < 100 ? -14 : 5;
-      s += `<text class="gate-lbl" x="${g.x + dx}" y="${g.y + dy}" text-anchor="${anchor}" font-size="15">${g.id}</text>`;
+      s += `<circle class="gate-dot${g.est ? ' is-est' : ''}" cx="${g.x}" cy="${g.y}" r="7"/>`;
+      const anchor = g.ls === 'e' ? 'start' : g.ls === 'w' ? 'end' : 'middle';
+      const dx = g.ls === 'e' ? 12 : g.ls === 'w' ? -12 : 0;
+      const dy = g.ls === 'n' ? -12 : g.ls === 's' ? F.g + 10 : F.g * 0.36;
+      s += `<text class="gate-lbl" x="${g.x + dx}" y="${g.y + dy}" text-anchor="${anchor}" font-size="${F.g}">${g.id}${g.est ? '*' : ''}</text>`;
     });
 
     // 주차장
     MAP.lots.forEach(l => {
       const on = sel.kind === 'lot' && sel.id === l.id;
-      s += `<g class="pin${on ? ' is-sel' : ''}" data-kind="lot" data-id="${l.id}" tabindex="0" role="button" aria-label="${l.id} 주차장 정보">
-        <rect class="lot" x="${l.x - 35}" y="${l.y - 17}" width="70" height="34" rx="10"/>
-        <text class="lot-lbl" x="${l.x}" y="${l.y + 7}" text-anchor="middle" font-size="19">${l.id}</text>
+      const w = textW(l.id, F.l) + 20, h = F.l + 13;
+      s += `<g class="pin${on ? ' is-sel' : ''}" data-kind="lot" data-id="${l.id}" tabindex="0" role="button" aria-label="${l.id} 주차장 정보${l.est ? ', 위치 추정' : ''}">
+        <rect class="lot${l.est ? ' is-est' : ''}" x="${l.x - w / 2}" y="${l.y - h / 2}" width="${w}" height="${h}" rx="9"/>
+        <text class="lot-lbl" x="${l.x}" y="${l.y + F.l * 0.36}" text-anchor="middle" font-size="${F.l}">${l.id}</text>
       </g>`;
     });
 
-    // 공연장
+    // 공연장: 실제 위치에 점, 이름표는 옆으로 빼고 선으로 잇는다
     MAP.venues.forEach(v => {
-      const wide = v.w;
       const on = sel.kind === 'venue' && sel.id === v.key;
       const main = isMainVenue(v.key);
-      s += `<g class="pin${on ? ' is-sel' : ''}" data-kind="venue" data-id="${v.key}" tabindex="0" role="button" aria-label="${v.id} 정보">
-        <rect class="venue${main ? ' is-main' : ''}" x="${v.x - wide / 2}" y="${v.y - 21}" width="${wide}" height="42" rx="12"/>
-        <text class="venue-lbl" x="${v.x}" y="${v.y + 7}" text-anchor="middle" font-size="20">${v.id}</text>
+      const label = v.id + (v.est ? '*' : '');
+      const w = textW(label, F.v) + 24, h = F.v + 17;
+      const k = big ? 1.12 : 1;
+      const cx = v.x + v.lx * k, cy = v.y + v.ly * k;
+      s += `<g class="pin${on ? ' is-sel' : ''}" data-kind="venue" data-id="${v.key}" tabindex="0" role="button" aria-label="${v.id} 정보${v.est ? ', 위치 추정' : ''}">
+        <line class="leader" x1="${v.x}" y1="${v.y}" x2="${cx}" y2="${cy}"/>
+        ${v.key === 'muse' ? '' : `<circle class="venue-pt${main ? ' is-main' : ''}" cx="${v.x}" cy="${v.y}" r="8"/>`}
+        <rect class="venue${main ? ' is-main' : ''}${v.est ? ' is-est' : ''}" x="${cx - w / 2}" y="${cy - h / 2}" width="${w}" height="${h}" rx="12"/>
+        <text class="venue-lbl" x="${cx}" y="${cy + F.v * 0.36}" text-anchor="middle" font-size="${F.v}">${label}</text>
       </g>`;
     });
 
-    // 선택 지점 → 진입 동선: 위에서 이미 그림
+    // 방위: 북쪽 화살표 + 가장자리 동서남북
+    const [vx, vy, vw2, vh] = VB;
+    s += `<g class="compass" transform="translate(${vx + vw2 - 50} ${vy + 62})" aria-hidden="true">
+      <circle r="30" class="cmp-ring"/><path d="M0,-24 L9,4 L0,-2 L-9,4 Z" class="cmp-n"/><path d="M0,24 L9,4 L0,-2 L-9,4 Z" class="cmp-s"/>
+      <text y="-34" text-anchor="middle" class="cmp-lbl" font-size="16">N</text></g>`;
+    s += `<g class="dir" aria-hidden="true">
+      <text x="${vx + vw2 * 0.3}" y="${vy + 24}" text-anchor="middle" font-size="${F.g}">북</text>
+      <text x="${vx + vw2 / 2}" y="${vy + vh - 10}" text-anchor="middle" font-size="${F.g}">남</text>
+      <text x="${vx + 12}" y="${vy + vh / 2}" text-anchor="start" font-size="${F.g}">서</text>
+      <text x="${vx + vw2 - 12}" y="${vy + vh / 2}" text-anchor="end" font-size="${F.g}">동</text></g>`;
 
     $('#parkMap').innerHTML = s;
     $$('#parkMap .pin').forEach(pin => {
@@ -708,6 +816,7 @@
         state.mapSel = { kind: pin.dataset.kind, id: pin.dataset.id };
         renderMap();
         renderDetail();
+        refocus(`#parkMap [data-kind="${state.mapSel.kind}"][data-id="${state.mapSel.id}"]`);
       };
       pin.addEventListener('click', pick);
       pin.addEventListener('keydown', e => {
@@ -715,6 +824,7 @@
       });
     });
 
+    $$('#mapView button').forEach(bt => { bt.onclick = () => { state.mapView = bt.dataset.view; renderMap(); }; });
     const live = d.live;
     $('#mapLive').innerHTML = `지금 <b>${nfmt(live.realtime_parked)}대</b> / ${nfmt(live.capacity)}대 주차 중`;
   }
@@ -725,7 +835,8 @@
     if (sel.kind === 'lot' && lot) {
       const venue = venueForLot(sel.id);
       const gate = gateForLot(sel.id);
-      if (gate && venue) return `M${gate.x},${gate.y} L${lot.x},${lot.y} L${venue.x},${venue.y - 24}`;
+      if (gate && venue) return `M${gate.x},${gate.y} L${lot.x},${lot.y} L${venue.x},${venue.y}`;
+      if (gate) return `M${gate.x},${gate.y} L${lot.x},${lot.y}`;
     }
     if (sel.kind === 'venue') {
       const v = MAP.venues.find(x => x.key === sel.id);
@@ -734,8 +845,8 @@
         const gate = MAP.gates.find(g => g.id === (info.gates || [])[0]);
         const lotId = lotIdOf(info.nearest_parking);
         const l = MAP.lots.find(x => x.id === lotId);
-        if (gate && l) return `M${gate.x},${gate.y} L${l.x},${l.y} L${v.x},${v.y - 24}`;
-        if (gate) return `M${gate.x},${gate.y} L${v.x},${v.y - 24}`;
+        if (gate && l) return `M${gate.x},${gate.y} L${l.x},${l.y} L${v.x},${v.y}`;
+        if (gate) return `M${gate.x},${gate.y} L${v.x},${v.y}`;
       }
     }
     return '';
@@ -810,7 +921,7 @@
         <div><dt class="k">진입</dt><dd class="v">${esc((info.gates || []).join(' · '))}</dd></div>
         <div><dt class="k">대피로</dt><dd class="v">${esc((info.gates || ['남2문'])[0])} 방면</dd></div>
       </dl>
-      <p class="detail-note">${main ? '이 공연장은 이 날 ' + shows.length + '회 공연이 있어요.' : '이 날은 공연이 없어 주변이 한산해요.'} 약도는 실제 축척이 아닙니다.</p>`;
+      <p class="detail-note">${main ? '이 공연장은 이 날 ' + shows.length + '회 공연이 있어요.' : '이 날은 공연이 없어 주변이 한산해요.'} *·점선 표시는 추정 위치예요.</p>`;
   }
 
   /* ─────────────────────────────── 맞춤·기상 */
@@ -987,7 +1098,7 @@
 
     const wrap = $('#wxHoursWrap');
     if (lc && live.hours.length) {
-      const n = window.innerWidth <= 560 ? 8 : 12;
+      const n = vw() <= 560 ? 8 : 12;
       wrap.hidden = false;
       $('#wxHours').innerHTML = live.hours.slice(0, n).map(h => {
         const p = h.p == null ? 0 : Math.round(h.p);

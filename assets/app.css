@@ -179,7 +179,6 @@ a { color: var(--accent); }
 .who-seg button:hover { background: rgba(255,255,255,.08); }
 .who-seg button[aria-pressed="true"] { background: #fff; color: var(--navy); border-color: #fff; }
 
-.why { background: var(--navy-2); border-radius: var(--r-md); padding: 14px 16px; }
 .why-t { font-size: .8rem; font-weight: 700; color: var(--on-navy-2); margin-bottom: 8px; }
 .why-list { display: flex; flex-direction: column; gap: 7px; counter-reset: why; }
 .why-list li { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: baseline; font-size: .9rem; color: var(--on-navy); }
@@ -263,11 +262,10 @@ a { color: var(--accent); }
 .map-svg .park { fill: #E6EFDF; }
 .map-svg .water { fill: #CFE3EE; }
 .map-svg .lawn { fill: #D7E8CC; }
-.map-svg .path { stroke: #FFFFFF; stroke-width: 13; fill: none; stroke-linecap: round; }
 .map-svg .route { fill: none; stroke: var(--accent); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 10 7; }
-.map-svg .evac { fill: none; stroke: #C2410C; stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: 3 7; }
-.map-svg .path, .map-svg .route, .map-svg .evac, .map-svg text, .map-svg .park, .map-svg .water, .map-svg .lawn, .map-svg .stn { pointer-events: none; }
-.map-svg .lbl { font-weight: 700; fill: #5D7262; font-size: 17px; }
+.map-svg .route, .map-svg text, .map-svg .leader, .map-svg .compass, .map-svg .dir, .map-svg .park, .map-svg .water, .map-svg .lawn, .map-svg .stn { pointer-events: none; }
+.map-svg .lbl { font-weight: 700; fill: #4E6553; }
+.map-svg .lbl.is-small { font-weight: 600; fill: #6E7F72; }
 .map-svg .gate-dot { fill: #fff; stroke: var(--ink); stroke-width: 2.4; }
 .map-svg .gate-lbl { font-weight: 700; fill: var(--ink-2); }
 .map-svg .lot { fill: #fff; stroke: #6B7A8C; stroke-width: 1.8; }
@@ -290,7 +288,7 @@ a { color: var(--accent); }
 .lg-dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--ink); }
 .lg-sq { width: 14px; height: 10px; border-radius: 3px; border: 1.6px solid #6B7A8C; }
 .lg-ring { width: 16px; height: 10px; border-radius: 3px; border: 2px solid #C98A00; background: #FFF3D6; }
-.lg-line { width: 18px; border-top: 2.6px dotted #C2410C; }
+.lg-est { width: 14px; height: 10px; border: 2px dashed var(--ink-2); border-radius: 3px; }
 .lg-route { width: 18px; border-top: 3px dashed var(--accent); }
 
 .detail { position: sticky; top: 84px; display: flex; flex-direction: column; gap: 6px; }
@@ -421,11 +419,6 @@ a { color: var(--accent); }
   .wx-now { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .wx-hours { grid-template-columns: repeat(8, minmax(0, 1fr)); }
   .map-box { padding: 8px; }
-  .map-svg .venue-lbl { font-size: 26px; }
-  .map-svg .lot-lbl { font-size: 24px; }
-  .map-svg .gate-lbl { font-size: 21px; }
-  .map-svg .lbl { font-size: 22px; }
-  .map-svg .stn-lbl { font-size: 20px; }
 
   .tabbar { display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: var(--navy); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
   .tab-btn { border: 0; background: transparent; color: var(--on-navy-2); display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: .72rem; font-weight: 700; padding: 6px 0; min-height: 52px; border-radius: 12px; }
@@ -482,3 +475,103 @@ a { color: var(--accent); }
 :root[data-contrast="high"] .cal-day[aria-pressed="true"] .cal-wd,
 :root[data-contrast="high"] .cal-day[aria-pressed="true"] .cal-n,
 :root[data-contrast="high"] .cal-day[aria-pressed="true"] .cal-pct { color: #fff; }
+
+/* ─────────────────────────── 교통약자 맞춤 동선 강조 (2026-11-23)
+   휠체어·유모차·고령자를 고르면 '이렇게 오세요' 카드가 맞춤 모드로 바뀐다.
+   맞춤 색(틸)은 흰 바탕 대비 7:1 이상. */
+:root { --care: #0B5E57; --care-soft: #E2F3F0; --care-line: #8FCFC6; }
+.today-grid { grid-template-areas: "sig plan" "why plan"; grid-template-rows: auto 1fr; }
+.today-grid > .signal { grid-area: sig; }
+.today-grid > .plan { grid-area: plan; }
+.today-grid > .why-card { grid-area: why; }
+.why-card { background: var(--navy); color: var(--on-navy); padding: 0; overflow: hidden; }
+.why-card .why-t { margin: 16px 20px 8px; font-size: .8rem; font-weight: 700; color: var(--on-navy-2); }
+.why-card .why-list { padding: 0 20px 18px; }
+.who-seg button { display: inline-flex; align-items: center; gap: 6px; }
+.who-seg button svg { width: 18px; height: 18px; flex-shrink: 0; }
+
+.persona-banner { display: flex; align-items: center; gap: 12px; background: var(--care); color: #fff; border-radius: var(--r-md); padding: 14px 16px; }
+.persona-banner[hidden] { display: none; }
+.pb-ic { width: 44px; height: 44px; border-radius: 12px; background: rgba(255,255,255,.16); display: grid; place-items: center; flex-shrink: 0; }
+.pb-ic svg { width: 26px; height: 26px; }
+.pb-txt { display: flex; flex-direction: column; line-height: 1.3; }
+.pb-txt b { font-size: 1.15rem; font-weight: 900; letter-spacing: -0.03em; }
+.pb-txt small { font-size: .8rem; color: #D5EEEA; font-weight: 600; margin-top: 2px; }
+.plan.is-persona { box-shadow: 0 0 0 3px var(--care), var(--shadow); }
+.plan-list li.is-care { background: var(--care-soft); border: 0; border-radius: var(--r-md); padding: 12px; margin: 4px 0; border-left: 5px solid var(--care); }
+.plan-list li.is-care .plan-ic { background: #fff; color: var(--care); }
+.plan-list li.is-care .plan-k { color: var(--care); font-weight: 800; }
+.plan-list li.is-care .plan-v { font-size: 1.12rem; }
+.plan-list li.is-care .plan-v em { color: var(--care); }
+
+@media (max-width: 1020px) {
+  .today-grid { grid-template-areas: "sig" "plan" "why"; grid-template-rows: auto; }
+}
+@media (max-width: 760px) {
+  /* 모바일: 신호 카드를 줄여 '누구와 가세요?'와 맞춤 안내가 한 화면에 들어오게 */
+  .signal { gap: 12px; }
+  .signal-main { gap: 14px; }
+  .lamp { gap: 4px; padding: 7px 6px; border-radius: 12px; }
+  .lamp i { width: 13px; height: 13px; }
+  .signal-grade { font-size: 1.9rem; }
+  .signal-pct #heroPct b { font-size: 1.35rem; }
+  .who { padding-top: 12px; }
+  .who-seg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .who-seg button { flex-direction: column; justify-content: center; gap: 2px; padding: 6px 2px; min-height: 56px; border-radius: 14px; font-size: .82rem; }
+  .who-seg button svg { width: 22px; height: 22px; }
+  .plan { gap: 10px; }
+  .plan-list li { padding: 9px 0; grid-template-columns: 38px 1fr; gap: 10px; }
+  .plan-ic { width: 38px; height: 38px; border-radius: 11px; }
+  .plan-ic svg { width: 20px; height: 20px; }
+  .plan-v { font-size: 1rem; }
+  .plan-list li.is-care { padding: 10px; }
+  .plan-list li.is-care .plan-v { font-size: 1.04rem; }
+  .persona-banner { padding: 11px 12px; }
+  .pb-ic { width: 38px; height: 38px; }
+  .pb-txt b { font-size: 1.05rem; }
+}
+:root[data-contrast="high"] { --care: #00463F; --care-soft: #FFFFFF; }
+:root[data-contrast="high"] .plan-list li.is-care { border: 2px solid #000; border-left: 6px solid #000; }
+.pb-txt small a { color: #fff; font-weight: 800; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+.persona-banner { align-items: flex-start; }
+.today-grid > .why-card { align-self: start; }
+.pb-grade { display: inline-block; vertical-align: 2px; margin-left: 4px; font-size: .72rem; font-weight: 800; background: #fff; color: var(--gc); border-radius: 6px; padding: 1px 6px; letter-spacing: 0; }
+:root[data-contrast="high"] .plan.is-persona { box-shadow: none; border-width: 3px; }
+/* 키가 작은 폰(≤700px): 맞춤 모드에서 보조 줄을 줄여 한 화면에 들어오게 */
+@media (max-width: 760px) and (max-height: 700px) {
+  .plan.is-persona .plan-list li:not(.is-care) .plan-s { display: none; }
+  .plan.is-persona .plan-list li.is-care .plan-s { font-size: .8rem; }
+  .pb-ic { display: none; }
+}
+@media (max-width: 760px) {
+  .plan.is-persona .plan-list li:first-child .plan-s { display: none; }
+  .plan.is-persona { padding-top: 14px; }
+  .plan.is-persona .plan-list li.is-care { margin: 3px 0; padding: 9px 10px; }
+  .plan.is-persona .plan-list li.is-care .plan-s { font-size: .8rem; line-height: 1.4; }
+  .persona-banner { gap: 10px; }
+  .pb-txt small { font-size: .76rem; }
+}
+/* 안전지도 v2: 실제 좌표 점 + 이름표, 추정 위치는 점선 */
+.map-svg .park { stroke: #B9CDB0; stroke-width: 2; stroke-dasharray: 8 6; stroke-linejoin: round; }
+.map-svg .leader { stroke: #8A96A6; stroke-width: 1.6; }
+.map-svg .venue-pt { fill: var(--navy); stroke: #fff; stroke-width: 3; }
+.map-svg .venue-pt.is-main { fill: #C98A00; }
+.map-svg .pin.is-sel .venue-pt { fill: var(--accent); }
+.map-svg .is-est { stroke-dasharray: 5 4; }
+.map-svg .gate-dot.is-est { fill: #F7F6F1; }
+.map-svg .stn-pt { fill: var(--navy); stroke: #fff; stroke-width: 2.5; }
+.map-svg .cmp-ring { fill: rgba(255,255,255,.9); stroke: #B6BFCB; stroke-width: 1.5; }
+.map-svg .cmp-n { fill: #C2410C; }
+.map-svg .cmp-s { fill: #9AA5B4; }
+.map-svg .cmp-lbl, .map-svg .dir text { font-weight: 800; fill: var(--ink-2); }
+:root[data-contrast="high"] .map-svg .leader { stroke: #000; }
+:root[data-contrast="high"] .map-svg .lbl { fill: #000; }
+.map-view { display: inline-flex; gap: 4px; padding: 3px; margin: 0 0 10px; background: #EEF1F5; border-radius: 12px; }
+.map-view button { border: 0; background: transparent; font: inherit; font-size: .85rem; font-weight: 700; color: var(--ink-2); padding: 8px 14px; min-height: 40px; border-radius: 9px; cursor: pointer; }
+.map-view button[aria-pressed="true"] { background: var(--navy); color: #fff; }
+:root[data-contrast="high"] .map-view button { color: #000; }
+:root[data-contrast="high"] .map-view button[aria-pressed="true"] { background: #000; color: #fff; }
+.lg-item { font-style: normal; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; margin-right: 6px; }
+.map-legend .lg-item > span { margin-left: 0; }
+.lg-vpt { width: 10px; height: 10px; border-radius: 50%; background: var(--navy); }
+.lg-stn { width: 16px; height: 10px; border-radius: 6px; background: var(--navy); }
