@@ -1464,36 +1464,34 @@
 
   function renderFaq() {
     const q = state.faqQuery.trim().toLowerCase();
-    const cat = state.faqCat || 'all';
     const groups = faqGroups();
     const total = state.data.faq.length;
 
-    $('#faqCats').innerHTML = [{ k: 'all', label: '전체', items: state.data.faq }].concat(groups).map(g =>
-      `<button type="button" data-cat="${g.k}" aria-pressed="${cat === g.k}"><span>${esc(g.label)}</span>${g.items ? ` <small>${g.items.length}</small>` : ''}</button>`).join('');
-    $$('#faqCats button').forEach(b => b.onclick = () => {
-      state.faqCat = b.dataset.cat;
-      renderFaq();
-      refocus(`#faqCats [data-cat="${b.dataset.cat}"]`);
-    });
-
     const shown = groups
-      .filter(g => cat === 'all' || g.k === cat)
       .map(g => ({ ...g, items: q ? g.items.filter(f => (f.q + ' ' + f.a).toLowerCase().includes(q)) : g.items }))
       .filter(g => g.items.length);
     const hits = shown.reduce((n, g) => n + g.items.length, 0);
 
     $('#faqMeta').textContent = q
       ? `‘${state.faqQuery.trim()}’ 검색 결과 ${hits}건`
-      : cat === 'all' ? `전체 ${total}건 · 주제를 눌러 펼쳐 보세요` : `${hits}건 · 질문을 누르면 답이 열려요`;
+      : `전체 ${total}건 · 주제를 누르면 질문이 열려요`;
 
-    // 검색 중이거나 주제 하나만 볼 때는 펼쳐서 보여준다.
-    const open = !!q || cat !== 'all';
+    // 주제는 세로로 쭉 나열하고, 하나를 누르면 나머지는 접힌다(검색 중에는 찾은 주제를 모두 펼친다).
     $('#faqList').innerHTML = shown.length
-      ? shown.map(g => `<details class="card faq-group"${open ? ' open' : ''}>
+      ? shown.map(g => `<details class="card faq-group" data-k="${esc(g.k)}"${q || state.faqOpen === g.k ? ' open' : ''}>
           <summary><span>${esc(g.label)}</span><small>${g.items.length}건</small></summary>
           <div class="faq-items">${g.items.map(f => `<details class="faq-item"><summary>${esc(f.q)}</summary><div class="a">${esc(f.a)}</div></details>`).join('')}</div>
         </details>`).join('')
       : `<p class="faq-empty">검색 결과가 없어요. 다른 단어로 찾아보세요.</p>`;
+    $$('#faqList .faq-group').forEach(d => d.addEventListener('toggle', () => {
+      if (state.faqQuery.trim()) return;
+      if (d.open) {
+        state.faqOpen = d.dataset.k;
+        $$('#faqList .faq-group').forEach(o => { if (o !== d && o.open) o.open = false; });
+      } else if (state.faqOpen === d.dataset.k) {
+        state.faqOpen = null;
+      }
+    }));
   }
 
   function renderContacts() {
