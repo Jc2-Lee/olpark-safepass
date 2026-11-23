@@ -223,6 +223,9 @@
     return m ? venueOf(m.ev) : state.data.venues[0];
   }
 
+  // 관객 몇 명이 주차 1면을 나눠 쓰면 '가까운 주차장이 금방 찬다'고 볼지(서비스 기준값, 공식 수치 아님).
+  const LOT_CROWD_RATIO = 20;
+
   function lotIdOf(text) {
     const m = String(text || '').match(/P\d+[A-B]?/);
     return m ? m[0] : null;
@@ -568,6 +571,12 @@
     const gate = (v.gates || [])[0] || '남2문';
     const p = state.persona;
     const items = [];
+    // 공연 규모 대비 가장 가까운 주차장 면수(공식 '주차 안내'의 시설별 가능 주차대수 기준).
+    // 관객 LOT_CROWD_RATIO명 이상이 1면을 나눠 쓰는 규모면 '금방 찬다'고 안내한다.
+    const seats = main && main.ev ? Number(main.ev.seats) || 0 : 0;
+    const perLot = seats && cap ? Math.round(seats / cap) : 0;
+    const lotTight = perLot >= LOT_CROWD_RATIO;
+    const lotFact = perLot ? `${nfmt(seats)}석에 ${lotId} ${nfmt(cap)}면 · 관객 ${nfmt(perLot)}명당 1면` : '';
 
     // 1. 도착
     if (main) {
@@ -602,7 +611,7 @@
       senior: {
         label: '고령자 동반', ic: 'senior',
         items: [
-          { ic: 'park', k: '주차', v: `<em>${esc(lotId)}</em> 주차 후 ${esc(walk)}`, s: `공연장에서 가장 가까운 주차장${cap ? ` (${nfmt(cap)}면)` : ''} · ${gate} 방면` },
+          { ic: 'park', k: '주차', v: `<em>${esc(lotId)}</em> 주차 후 ${esc(walk)}`, s: lotTight ? `가장 가까운 주차장이지만 ${lotFact} — 일찍 와야 자리가 있어요 · ${gate} 방면` : `공연장에서 가장 가까운 주차장${cap ? ` (${nfmt(cap)}면)` : ''} · ${gate} 방면` },
           { ic: 'bag', k: '혜택 · 도움', v: '해당 시 국가유공자·보훈대상자 주차 <em>50%</em>', s: '휠체어 대여 등 편의 제공 여부는 안내센터에 확인' },
         ],
         note: '오래 걷기 힘들면 공연장 로비·카페에서 대기하세요.',
@@ -615,13 +624,15 @@
         // 우천: 주차 항목에 지하주차장 안내를 덧붙인다(유모차는 이미 지하주차장을 권하므로 생략).
         if (it.ic === 'park' && risk.mode === 'rain' && p !== 'stroller') sub += ' · 비 오면 지하주차장(P2·소마미술관 지하)도 고려, 20분 일찍';
         // 혼잡·매우 혼잡일: 주차 항목에 만차 경고를 붙인다(일반 안내의 '만차 가능성 높음'과 같은 판단).
-        if (it.ic === 'park' && busyDay) sub += ' · 만차 가능성 높음 — 일찍 도착하세요';
+        if (it.ic === 'park' && busyDay && !lotTight) sub += ' · 만차 가능성 높음 — 일찍 도착하세요';
         items.push({ ...it, s: sub, care: true });
       });
     } else if (risk.mode === 'rain') {
       items.push({ ic: 'route', k: '이동 · 우천', v: '지하주차장 먼저 (P2·소마미술관 지하)', s: '실내로 바로 이어져요 · 입차 지연 감안해 20분 일찍' });
     } else if (main && (g.key === 'danger' || g.key === 'busy')) {
-      items.push({ ic: 'route', k: '이동', v: '지하철 5·9호선 올림픽공원역', s: `3번 출구 → ${v.name} 도보 10분 · 주차장 만차 가능성 높음` });
+      items.push({ ic: 'route', k: '이동', v: '지하철 5·9호선 올림픽공원역', s: `3번 출구 → ${v.name} 도보 10분 · ${lotTight ? `가까운 주차장은 ${lotFact}` : '주차장 만차 가능성 높음'}` });
+    } else if (lotTight) {
+      items.push({ ic: 'route', k: '주차 · 규모 주의', warn: true, v: `${lotId} 주차장은 금방 차요 — 대중교통이 확실해요`, s: `${v.name} ${lotFact} · 차로 오면 일찍 도착 · ${gate} 진입` });
     } else {
       items.push({ ic: 'route', k: '주차', v: `${lotId} 주차장${cap ? ` ${nfmt(cap)}면` : ''}`, s: `${v.name}까지 ${walk} · ${gate} 진입` });
     }
