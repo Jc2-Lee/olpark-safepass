@@ -262,8 +262,7 @@ a { color: var(--accent); }
 .map-svg .park { fill: #E6EFDF; }
 .map-svg .water { fill: #CFE3EE; }
 .map-svg .lawn { fill: #D7E8CC; }
-.map-svg .route { fill: none; stroke: var(--accent); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 10 7; }
-.map-svg .route, .map-svg text, .map-svg .leader, .map-svg .compass, .map-svg .dir, .map-svg .park, .map-svg .water, .map-svg .lawn, .map-svg .stn { pointer-events: none; }
+.map-svg text, .map-svg .leader, .map-svg .compass, .map-svg .dir, .map-svg .park, .map-svg .water, .map-svg .lawn, .map-svg .stn { pointer-events: none; }
 .map-svg .lbl { font-weight: 700; fill: #4E6553; }
 .map-svg .lbl.is-small { font-weight: 600; fill: #6E7F72; }
 .map-svg .gate-dot { fill: #fff; stroke: var(--ink); stroke-width: 2.4; }
@@ -288,8 +287,6 @@ a { color: var(--accent); }
 .lg-dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--ink); }
 .lg-sq { width: 14px; height: 10px; border-radius: 3px; border: 1.6px solid #6B7A8C; }
 .lg-ring { width: 16px; height: 10px; border-radius: 3px; border: 2px solid #C98A00; background: #FFF3D6; }
-.lg-est { width: 14px; height: 10px; border: 2px dashed var(--ink-2); border-radius: 3px; }
-.lg-route { width: 18px; border-top: 3px dashed var(--accent); }
 
 .detail { position: sticky; top: 84px; display: flex; flex-direction: column; gap: 6px; }
 .detail-kicker { font-size: .78rem; font-weight: 700; color: var(--muted); }
@@ -548,8 +545,6 @@ a { color: var(--accent); }
 .map-svg .venue-pt { fill: var(--navy); stroke: #fff; stroke-width: 3; }
 .map-svg .venue-pt.is-main { fill: #C98A00; }
 .map-svg .pin.is-sel .venue-pt { fill: var(--accent); }
-.map-svg .is-est { stroke-dasharray: 5 4; }
-.map-svg .gate-dot.is-est { fill: #F7F6F1; }
 .map-svg .stn-pt { fill: var(--navy); stroke: #fff; stroke-width: 2.5; }
 .map-svg .cmp-ring { fill: rgba(255,255,255,.9); stroke: #B6BFCB; stroke-width: 1.5; }
 .map-svg .cmp-n { fill: #C2410C; }

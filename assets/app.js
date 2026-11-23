@@ -819,7 +819,7 @@
 
   /* ─────────────────────────────── 안전지도
      공연장·역·호수 등은 OpenStreetMap(2026-11 조회) 좌표. 북2문·서1문·남2문은 공공자전거 대여소 좌표 기준 근사.
-     est: true 는 공식 좌표를 확인하지 못한 추정 위치.
+     est: true 는 공식 좌표를 확인하지 못한 추정 위치라 지도에는 그리지 않는다(데이터·안내 문구에는 남음).
      */
   const GEO = {
     venues: [
@@ -908,10 +908,6 @@
       s += `<text class="lbl${p.kind === 'small' ? ' is-small' : ''}" x="${x}" y="${y + dy}" text-anchor="middle" font-size="${fs}">${p.id}</text>`;
     });
 
-    // 선택 지점 → 진입 동선 (핀보다 아래에 그린다)
-    const route = routeForSel();
-    if (route) s += `<path class="route" d="${route}"/>`;
-
     // 지하철역: 점은 실제 역 위치, 이름표는 pos(br 오른쪽 아래 · ar 오른쪽 위 · bl 왼쪽 아래)
     GEO.stations.forEach(st => {
       const { x, y } = PX(st.lat, st.lon);
@@ -925,37 +921,37 @@
         <circle class="stn-pt" cx="${x}" cy="${y}" r="6"/></g>`;
     });
 
-    // 출입문 (점선 = 위치 추정)
-    MAP.gates.forEach(g => {
-      s += `<circle class="gate-dot${g.est ? ' is-est' : ''}" cx="${g.x}" cy="${g.y}" r="7"/>`;
+    // 출입문 (위치가 확인된 것만 그린다)
+    MAP.gates.filter(g => !g.est).forEach(g => {
+      s += `<circle class="gate-dot" cx="${g.x}" cy="${g.y}" r="7"/>`;
       const anchor = g.ls === 'e' ? 'start' : g.ls === 'w' ? 'end' : 'middle';
       const dx = g.ls === 'e' ? 12 : g.ls === 'w' ? -12 : 0;
       const dy = g.ls === 'n' ? -12 : g.ls === 's' ? F.g + 10 : F.g * 0.36;
-      s += `<text class="gate-lbl" x="${g.x + dx}" y="${g.y + dy}" text-anchor="${anchor}" font-size="${F.g}">${g.id}${g.est ? '*' : ''}</text>`;
+      s += `<text class="gate-lbl" x="${g.x + dx}" y="${g.y + dy}" text-anchor="${anchor}" font-size="${F.g}">${g.id}</text>`;
     });
 
     // 주차장
-    MAP.lots.forEach(l => {
+    MAP.lots.filter(l => !l.est).forEach(l => {
       const on = sel.kind === 'lot' && sel.id === l.id;
       const w = textW(l.id, F.l) + 20, h = F.l + 13;
-      s += `<g class="pin${on ? ' is-sel' : ''}" data-kind="lot" data-id="${l.id}" tabindex="0" role="button" aria-label="${l.id} 주차장 정보${l.est ? ', 위치 추정' : ''}">
-        <rect class="lot${l.est ? ' is-est' : ''}" x="${l.x - w / 2}" y="${l.y - h / 2}" width="${w}" height="${h}" rx="9"/>
+      s += `<g class="pin${on ? ' is-sel' : ''}" data-kind="lot" data-id="${l.id}" tabindex="0" role="button" aria-label="${l.id} 주차장 정보">
+        <rect class="lot" x="${l.x - w / 2}" y="${l.y - h / 2}" width="${w}" height="${h}" rx="9"/>
         <text class="lot-lbl" x="${l.x}" y="${l.y + F.l * 0.36}" text-anchor="middle" font-size="${F.l}">${l.id}</text>
       </g>`;
     });
 
     // 공연장: 실제 위치에 점, 이름표는 옆으로 빼고 선으로 잇는다
-    MAP.venues.forEach(v => {
+    MAP.venues.filter(v => !v.est).forEach(v => {
       const on = sel.kind === 'venue' && sel.id === v.key;
       const main = isMainVenue(v.key);
-      const label = v.id + (v.est ? '*' : '');
+      const label = v.id;
       const w = textW(label, F.v) + 24, h = F.v + 17;
       const k = big ? 1.12 : 1;
       const cx = v.x + v.lx * k, cy = v.y + v.ly * k;
-      s += `<g class="pin${on ? ' is-sel' : ''}" data-kind="venue" data-id="${v.key}" tabindex="0" role="button" aria-label="${v.id} 정보${v.est ? ', 위치 추정' : ''}">
+      s += `<g class="pin${on ? ' is-sel' : ''}" data-kind="venue" data-id="${v.key}" tabindex="0" role="button" aria-label="${v.id} 정보">
         <line class="leader" x1="${v.x}" y1="${v.y}" x2="${cx}" y2="${cy}"/>
         ${v.key === 'muse' ? '' : `<circle class="venue-pt${main ? ' is-main' : ''}" cx="${v.x}" cy="${v.y}" r="8"/>`}
-        <rect class="venue${main ? ' is-main' : ''}${v.est ? ' is-est' : ''}" x="${cx - w / 2}" y="${cy - h / 2}" width="${w}" height="${h}" rx="12"/>
+        <rect class="venue${main ? ' is-main' : ''}" x="${cx - w / 2}" y="${cy - h / 2}" width="${w}" height="${h}" rx="12"/>
         <text class="venue-lbl" x="${cx}" y="${cy + F.v * 0.36}" text-anchor="middle" font-size="${F.v}">${label}</text>
       </g>`;
     });
@@ -990,29 +986,6 @@
     $('#mapLive').innerHTML = live.src === 'live'
       ? `지금 <b>${nfmt(live.realtime_parked)}대</b> / ${nfmt(live.capacity)}대 주차 중`
       : `${md(live.date)} 수집 <b>${nfmt(live.realtime_parked)}대</b> / ${nfmt(live.capacity)}대 주차`;
-  }
-
-  function routeForSel() {
-    const sel = state.mapSel;
-    const lot = MAP.lots.find(l => l.id === sel.id);
-    if (sel.kind === 'lot' && lot) {
-      const venue = venueForLot(sel.id);
-      const gate = gateForLot(sel.id);
-      if (gate && venue) return `M${gate.x},${gate.y} L${lot.x},${lot.y} L${venue.x},${venue.y}`;
-      if (gate) return `M${gate.x},${gate.y} L${lot.x},${lot.y}`;
-    }
-    if (sel.kind === 'venue') {
-      const v = MAP.venues.find(x => x.key === sel.id);
-      const info = state.data.venues.find(x => x.key === sel.id);
-      if (v && info) {
-        const gate = MAP.gates.find(g => g.id === (info.gates || [])[0]);
-        const lotId = lotIdOf(info.nearest_parking);
-        const l = MAP.lots.find(x => x.id === lotId);
-        if (gate && l) return `M${gate.x},${gate.y} L${l.x},${l.y} L${v.x},${v.y}`;
-        if (gate) return `M${gate.x},${gate.y} L${v.x},${v.y}`;
-      }
-    }
-    return '';
   }
 
   function lotsData() { return state.data.parking.lots; }
@@ -1084,7 +1057,7 @@
         <div><dt class="k">진입</dt><dd class="v">${esc((info.gates || []).join(' · '))}</dd></div>
         <div><dt class="k">대피로</dt><dd class="v">${esc((info.gates || ['남2문'])[0])} 방면</dd></div>
       </dl>
-      <p class="detail-note">${main ? '이 공연장은 이 날 ' + shows.length + '회 공연이 있어요.' : '이 날은 공연이 없어 주변이 한산해요.'} *·점선 표시는 추정 위치예요.</p>`;
+      <p class="detail-note">${main ? '이 공연장은 이 날 ' + shows.length + '회 공연이 있어요.' : '이 날은 공연이 없어 주변이 한산해요.'}</p>`;
   }
 
   /* ─────────────────────────────── 맞춤·기상 */
