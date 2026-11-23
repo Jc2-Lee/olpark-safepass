@@ -1,0 +1,41 @@
+# 올림픽공원역 엘리베이터·빠른하차(엘리베이터 가까운 칸) 정보를 매주 받아 data/subway.json 으로 저장한다.
+# 키는 Secret PUBLIC_DATA_KEY(공공데이터포털 공용 키)로만 읽는다.
+# 키가 없거나 호출이 실패하면 아무 것도 쓰지 않아 이전 data/subway.json 이 남는다.
+name: 지하철 엘리베이터 갱신
+
+on:
+  schedule:
+    - cron: '20 18 * * 0'   # 매주 월요일 03:20 KST
+  workflow_dispatch:
+  push:                     # TEMP-SUBWAY-TEST: 브랜치 확인용, PR 전에 지움
+    branches: [feat/subway]
+    paths: ['scripts/fetch_subway.py', '.github/workflows/subway.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: subway
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 올림픽공원역 정보 받기
+        env:
+          PUBLIC_DATA_KEY: ${{ secrets.PUBLIC_DATA_KEY }}
+        run: python3 scripts/fetch_subway.py
+      - name: 바뀌었으면 커밋
+        run: |
+          if [ -n "$(git status --porcelain data/subway.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/subway.json
+            git commit -m "chore: 지하철 엘리베이터 정보 갱신"
+            git pull --rebase --autostash
+            git push
+          else
+            echo "변경 없음"
+          fi
