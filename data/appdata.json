@@ -84,7 +84,7 @@
    "id": "공공데이터포털 15084084(기상청_단기예보 조회서비스) — 수집 시점 예보는 Open-Meteo Forecast API 스냅샷",
    "url": "https://www.data.go.kr/data/15084084/openapi.do",
    "provider": "기상청 / Open-Meteo / 한국환경공단(AirKorea)",
-   "terms": "이용허락범위 제한 없음",
+   "terms": "기상청 이용허락범위 제한 없음 · 실시간 기상 Open-Meteo(CC BY 4.0, https://open-meteo.com/)",
    "period": "2026-11-23 11:30 KST 스냅샷 (예보 2026-11-23~11-29)",
    "fields": "기온, 강수확률, 습도, 풍속, 일 최고/최저, 미세먼지(PM10)·초미세먼지(PM2.5) 등급",
    "note": "웹앱은 정적 스냅샷 + Open-Meteo 실시간 호출로 동작. 미세먼지(AirKorea)는 2026-11-22 00시 관측값 유지"

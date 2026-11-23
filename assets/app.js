@@ -127,7 +127,9 @@
     if (off) return { pct: Math.max(...off.map(o => o.pct)), kind: 'official', totalSeats, shows, overlaps, bonus: 0 };
     const base = totalSeats ? Math.round(12 + 74 * (totalSeats / 15000)) : 12;
     const pct = Math.min(95, base + bonus);
-    return { pct, kind: 'model', totalSeats, shows, overlaps, bonus };
+    // 표시용: 상한(95%)에 막혀 실제로 더해진 가중만 보고한다
+    const applied = pct - Math.min(95, base);
+    return { pct, kind: 'model', totalSeats, shows, overlaps, bonus: applied };
   }
 
   /* 기상청 한파주의보 발표기준 (10월~4월)
@@ -156,6 +158,7 @@
   }
 
   function wxModeFor(dateKey) {
+    if (state.wxSel !== 'auto') return state.wxSel;   // 시뮬레이션 버튼은 위험도 계산에도 반영
     // 오늘 날짜는 실시간 관측(강수·한파)을 먼저 반영한다.
     if (dateKey === TODAY && state.wxSel === 'auto' && state.wxLive.mode) return state.wxLive.mode;
     const d = state.data.weather.days.find(x => x.date === dateKey);
