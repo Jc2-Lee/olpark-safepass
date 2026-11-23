@@ -339,6 +339,7 @@
     renderMap();
     renderDetail();
     renderCare();
+    renderAed();
   }
 
   function renderCalendar() {
@@ -1505,11 +1506,13 @@
       refocus(`#aedVenues [data-v="${b.dataset.v}"]`);
     });
     $('#aedList').innerHTML =
-      `<h3>${esc(vname)} 안</h3>`
+      `<h3>${esc(vname)}</h3>`
       + (here.length ? `<ul>${here.map(row).join('')}</ul>`
         : `<p class="aed-none">설치 장소 이름에 ${esc(vname)}이(가) 들어간 등록 AED가 없어요. 가까운 안내데스크·보안요원에게 물어보세요.</p>`)
       + (outdoor.length ? `<h3>공원 광장</h3><ul>${outdoor.map(row).join('')}</ul>` : '');
-    $('#aedNote').innerHTML = `국립중앙의료원 AED 정보(공공데이터포털) · ${esc(String(a.fetched_at).slice(0, 10))} 기준 · 공원 주변 1.5km에 ${nfmt(a.items.length)}대 등록. `
+    const asOf = a.fetched_at ? ` · ${esc(String(a.fetched_at).slice(0, 10))} 기준` : '';
+    const area = Array.isArray(a.districts) && a.districts.length ? a.districts.join('·') : '송파구';
+    $('#aedNote').innerHTML = `국립중앙의료원 AED 정보(공공데이터포털)${asOf} · 공원 중심 1.5km 안(${esc(area)} 등록분) ${nfmt(a.items.length)}대. `
       + '설치 장소는 기관이 등록한 이름 그대로이고, 실제 비치·작동 여부는 현장에서 확인하세요.';
     $('#aedCard').hidden = false;
   }

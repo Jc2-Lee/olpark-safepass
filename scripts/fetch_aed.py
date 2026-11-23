@@ -6,7 +6,7 @@
 - 인증키는 코드·저장소에 넣지 않는다. 환경변수 PUBLIC_DATA_KEY(공공데이터포털 공용 키)로만 받는다
   (계정 키 하나로 활용신청한 API 를 모두 쓴다. 단, 이 API '활용신청'은 따로 해 둬야 한다).
 - 키가 없거나 호출이 실패하면 아무 것도 쓰지 않는다 — 이전 data/aed.json 이 그대로 남는다.
-- 송파구 전체를 받아 공원 중심에서 RADIUS_M 안의 것만 남긴다. 응답 필드 이름이 바뀌어도 버티도록
+- 송파구·강동구 전체를 받아(반경이 공원 북·동쪽 강동구에 걸친다) 공원 중심에서 RADIUS_M 안의 것만 남긴다. 응답 필드 이름이 바뀌어도 버티도록
   위도·경도·기관명 등은 이름 후보 여러 개로 찾는다. 표준 라이브러리만 쓴다.
 """
 import json
@@ -24,6 +24,7 @@ BASE = 'https://apis.data.go.kr/B552657/AEDInfoInqireService/getEgytAedManageInf
 PARK = (37.5206, 127.1213)      # 올림픽공원 중심(대략)
 RADIUS_M = 1500                 # 공원 경계(약 1.4km × 1.2km)를 덮는 반경
 ROWS = 1000
+GU = ('송파구', '강동구')
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'aed.json')
 
 F_LAT = ('wgs84lat', 'lat', 'latitude')
@@ -51,10 +52,10 @@ def dist_m(a, b):
     return 2 * R * math.asin(math.sqrt(h))
 
 
-def fetch(key, page):
+def fetch(key, gu, page):
     # 포털 'Encoding' 키(%가 들어 있음)는 그대로, 'Decoding' 키는 인코딩해서 붙인다.
     k = key if '%' in key else urllib.parse.quote(key, safe='')
-    q = urllib.parse.urlencode({'Q0': '서울특별시', 'Q1': '송파구', 'pageNo': page, 'numOfRows': ROWS})
+    q = urllib.parse.urlencode({'Q0': '서울특별시', 'Q1': gu, 'pageNo': page, 'numOfRows': ROWS})
     req = urllib.request.Request(f'{BASE}?serviceKey={k}&{q}', headers={'User-Agent': 'olpark-safepass-bot'})
     try:
         with urllib.request.urlopen(req, timeout=40) as r:
@@ -90,17 +91,20 @@ def main():
         return 0
     if os.environ.get('GITHUB_ACTIONS'):
         print(f'::add-mask::{key}')
-    total, items = parse(fetch(key, 1))
-    page = 1
-    while len(items) < total and page < 10:
-        page += 1
-        _, more = parse(fetch(key, page))
-        if not more:
-            break
-        items += more
-    if not items:
-        raise RuntimeError(f'송파구 AED 가 0건(totalCount {total}) — 저장하지 않음')
-    print(f'송파구 응답 {len(items)}건 / totalCount {total} · 필드: {", ".join(sorted(items[0].keys()))}')
+    items = []
+    for gu in GU:
+        total, got = parse(fetch(key, gu, 1))
+        page = 1
+        while len(got) < total and page < 10:
+            page += 1
+            _, more = parse(fetch(key, gu, page))
+            if not more:
+                break
+            got += more
+        if not got:
+            raise RuntimeError(f'{gu} AED 가 0건(totalCount {total}) — 저장하지 않음')
+        print(f'{gu} 응답 {len(got)}건 / totalCount {total} · 필드: {", ".join(sorted(got[0].keys()))}')
+        items += got
 
     out = []
     for it in items:
@@ -120,9 +124,22 @@ def main():
             'lon': round(lon, 6),
             'dist_m': round(d),
         })
-    out.sort(key=lambda x: x['dist_m'])
+    out.sort(key=lambda x: (x['dist_m'], x['org'], x['place']))
+    # 필드 이름이 바뀌어 좌표·기관명을 못 읽으면 빈 목록으로 덮어쓰지 않는다(이전 파일 유지).
+    if not out:
+        raise RuntimeError('공원 반경 안 AED 를 하나도 읽지 못함(좌표 필드 확인) — 저장하지 않음')
+    if not any('한국체육산업개발' in x['org'] for x in out):
+        raise RuntimeError('공원 운영기관(한국체육산업개발) AED 가 없음(기관명 필드 확인) — 저장하지 않음')
+    try:
+        with open(OUT, encoding='utf-8') as f:
+            if json.load(f).get('items') == out:
+                print(f'변경 없음: 공원 반경 {RADIUS_M}m 안 {len(out)}건')
+                return 0
+    except (OSError, ValueError):
+        pass
     data = {
         'source': '국립중앙의료원 전국 자동심장충격기(AED) 정보 조회 서비스(공공데이터포털 15000652)',
+        'districts': list(GU),
         'fetched_at': datetime.now(KST).strftime('%Y-%m-%dT%H:%M:%S+09:00'),
         'center': {'lat': PARK[0], 'lon': PARK[1]},
         'radius_m': RADIUS_M,

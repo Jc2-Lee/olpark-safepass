@@ -78,7 +78,7 @@ scripts/fetch_parking.py  실시간 주차현황 받기
 ## 자동심장충격기(AED) 위치
 
 - 출처: 국립중앙의료원 ‘전국 자동심장충격기(AED) 정보 조회 서비스’([공공데이터포털 15000652](https://www.data.go.kr/data/15000652/openapi.do)).
-- `scripts/fetch_aed.py`가 Secret `PUBLIC_DATA_KEY`로 송파구 전체를 받아 공원 중심 1.5km 안만 `data/aed.json`에 저장하고, `.github/workflows/aed.yml`이 매주 월요일 03:10(KST)에 실행합니다. 호출이 실패하면 파일을 건드리지 않아 이전 목록이 남습니다.
+- `scripts/fetch_aed.py`가 Secret `PUBLIC_DATA_KEY`로 송파구·강동구 전체를 받아 공원 중심 1.5km 안만 `data/aed.json`에 저장하고, `.github/workflows/aed.yml`이 매주 월요일 03:10(KST)에 실행합니다. 호출이 실패하거나 좌표·기관명을 못 읽으면 파일을 건드리지 않아 이전 목록이 남고, 목록이 그대로면 커밋하지 않습니다.
 - 화면: 긴급연락 탭의 ‘가까운 자동심장충격기’ 카드. 공연장을 고르면 설치 장소 이름에 그 공연장이 들어간 AED를 먼저, 공원 광장 경비초소의 AED를 다음에 보여 줍니다. 좌표는 등록 주소 기준이라 여러 대가 한 점에 겹치는 경우가 있어 거리순 정렬에는 쓰지 않습니다.
 - 확인: Actions → ‘AED 위치 갱신’ → Run workflow.
 
