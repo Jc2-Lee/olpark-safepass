@@ -108,13 +108,21 @@
         </details>
       </article>
 
-      <article class="card why-card" aria-labelledby="whyT">
+      <article class="card why-card sheetable" id="whyCard" aria-labelledby="whyT">
         <p class="why-t" id="whyT">이 등급이 나온 이유</p>
         <ol class="why-list" id="whyList"></ol>
       </article>
     </div>
 
-    <article class="card wx-card" id="wxCard" aria-labelledby="wxTitle">
+    <div class="sum-list" id="sumList" role="group" aria-label="자세히 볼 정보">
+      <button type="button" class="sum-row" data-sheet="wxCard"><span class="sum-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .4-8 5.5 5.5 0 0 0-10.6 1.5A3.3 3.3 0 0 0 7 18Z"/></svg></span><span class="sum-t"><b>오늘 날씨와 동선</b><span id="sumWx"></span></span><span class="sum-chev" aria-hidden="true">›</span></button>
+      <button type="button" class="sum-row" data-sheet="ganttCard"><span class="sum-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h8M8 12h9M11 18h9"/></svg></span><span class="sum-t"><b>공원 전체 타임라인</b><span id="sumGantt"></span></span><span class="sum-chev" aria-hidden="true">›</span></button>
+      <button type="button" class="sum-row" data-sheet="chartCard"><span class="sum-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 20V13M10 20V8M15 20V5M20 20v-9"/></svg></span><span class="sum-t"><b>시간대별 예상 주차 점유율</b><span id="sumChart"></span></span><span class="sum-chev" aria-hidden="true">›</span></button>
+      <button type="button" class="sum-row" data-sheet="whyCard"><span class="sum-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></span><span class="sum-t"><b>이 등급이 나온 이유</b><span id="sumWhy"></span></span><span class="sum-chev" aria-hidden="true">›</span></button>
+    </div>
+    <div class="sheet-bg" id="sheetBg" hidden></div>
+
+    <article class="card wx-card sheetable" id="wxCard" aria-labelledby="wxTitle">
       <div class="card-head">
         <h2 id="wxTitle">오늘 날씨와 동선</h2>
         <p class="live-line" id="wxLive"></p>
@@ -141,7 +149,7 @@
       <p class="fine" id="wxSrc">날씨는 Open-Meteo 예보 API를 접속할 때 직접 불러와요(기상청 API 아님). 불러오지 못하면 수집 시점 예보 스냅샷을 보여줘요. <a href="#sources" data-tab-link="sources">데이터 출처</a></p>
     </article>
 
-    <article class="card gantt-card" aria-labelledby="ganttTitle">
+    <article class="card gantt-card sheetable" id="ganttCard" aria-labelledby="ganttTitle">
       <div class="card-head">
         <h2 id="ganttTitle">공원 전체 타임라인</h2>
         <p class="card-sub" id="ganttSub">공연장별 입차·공연·퇴장이 겹치는 시간을 보여줘요</p>
@@ -150,7 +158,7 @@
       <p class="gantt-legend" aria-hidden="true"><span><i class="k-in"></i>입차 집중</span><span><i class="k-show"></i>공연 중</span><span><i class="k-out"></i>퇴장</span><span><i class="k-hit"></i>입·출차 충돌</span></p>
     </article>
 
-    <article class="card chart-card" aria-labelledby="chartTitle">
+    <article class="card chart-card sheetable" id="chartCard" aria-labelledby="chartTitle">
       <div class="card-head">
         <h2 id="chartTitle">시간대별 예상 주차 점유율</h2>
         <p class="card-sub"><span class="tag">추정</span> 30분 단위 · 공식 예상값이 있으면 점선으로 함께 표시</p>
