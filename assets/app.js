@@ -489,7 +489,9 @@
     const realPct = Math.round((live.realtime_parked / live.capacity) * 1000) / 10;
     const lc = dateKey === TODAY ? liveNow() : null;
     const facts = [
-      { k: '주차 현황 <span class="tag t-real">실측</span>', v: `${nfmt(live.realtime_parked)}<small>대</small>`, s: `${nfmt(live.capacity)}면 중 ${realPct}% · ${md(live.date)} 수집` },
+      live.src === 'live'
+        ? { k: '주차 현황 <span class="tag t-live">실시간</span>', v: `${nfmt(live.realtime_parked)}<small>대</small>`, s: `${nfmt(live.capacity)}면 중 ${realPct}% · ${esc(hmOf(live.at))} 기준` }
+        : { k: '주차 현황 <span class="tag t-real">실측</span>', v: `${nfmt(live.realtime_parked)}<small>대</small>`, s: `${nfmt(live.capacity)}면 중 ${realPct}% · ${md(live.date)} 수집` },
       { k: `예상 점유 <span class="tag${occ.kind === 'official' ? ' t-official' : ''}">${occ.kind === 'official' ? '공식' : '추정'}</span>`, v: `${occ.pct}<small>%</small>`, s: occ.bonus ? `동시공연 +${occ.bonus}%p 포함` : (occ.kind === 'official' ? 'KSPO 게시값' : '좌석 규모 산식') },
       lc
         ? { k: '날씨 <span class="tag t-live">실시간</span>', v: `${Math.round(lc.temperature_2m)}<small>℃</small>`, s: `${condShort(wmoCond(lc.weather_code))} · 습도 ${lc.relative_humidity_2m}%` }
@@ -842,7 +844,9 @@
 
     $$('#mapView button').forEach(bt => { bt.onclick = () => { state.mapView = bt.dataset.view; renderMap(); }; });
     const live = d.live;
-    $('#mapLive').innerHTML = `지금 <b>${nfmt(live.realtime_parked)}대</b> / ${nfmt(live.capacity)}대 주차 중`;
+    $('#mapLive').innerHTML = live.src === 'live'
+      ? `지금 <b>${nfmt(live.realtime_parked)}대</b> / ${nfmt(live.capacity)}대 주차 중`
+      : `${md(live.date)} 수집 <b>${nfmt(live.realtime_parked)}대</b> / ${nfmt(live.capacity)}대 주차`;
   }
 
   function routeForSel() {
@@ -1060,6 +1064,25 @@
     } catch (e) {
       return null;
     }
+  }
+
+  /* 실시간 주차: GitHub Actions(scripts/fetch_parking.py)가 키를 숨긴 채 받아 둔 data/parking_live.json.
+     파일이 없거나 2시간 넘게 갱신되지 않았으면 appdata.json 의 수집 시점 값을 그대로 쓴다. */
+  const PARKING_MAX_AGE_H = 2;
+  async function loadParkingLive() {
+    if (location.protocol === 'file:') return;
+    try {
+      const res = await fetch('data/parking_live.json', { cache: 'no-store' });
+      if (!res.ok) return;
+      const p = await res.json();
+      const age = (Date.now() - Date.parse(p.fetched_at)) / 3600000;
+      if (!(age >= 0 && age <= PARKING_MAX_AGE_H) || !Number.isFinite(p.parked) || !p.capacity) return;
+      const at = p.fetched_at.slice(0, 16);
+      state.data.live = { ...state.data.live, src: 'live', at, date: at.slice(0, 10), realtime_parked: p.parked, capacity: p.capacity };
+      renderToday();
+      renderMap();
+      renderDetail();
+    } catch (e) { /* 수집 시점 값 유지 */ }
   }
 
   /* 날씨: 기상청 단기예보(data/kma.json) → 없으면 Open-Meteo → 그것도 실패하면 예보 스냅샷. */
@@ -1435,6 +1458,7 @@
     renderSources();
     setTab((location.hash || '#today').slice(1), { silent: true });
     loadLiveWeather();   // 실시간 기상 — 실패해도 스냅샷 예보로 계속 동작
+    loadParkingLive();   // 실시간 주차 — data/parking_live.json 이 없으면 수집 시점 값 유지
     setInterval(() => { if (!document.hidden) loadLiveWeather(); }, 10 * 60 * 1000);
   }
 
