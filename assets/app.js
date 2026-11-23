@@ -241,7 +241,7 @@
       if (v) v.hidden = k !== tab;
     });
     $$('[data-tab-link]').forEach(b => {
-      if (b.dataset.tabLink === tab) b.setAttribute('aria-current', 'page');
+      if (b.dataset.tabLink === tab || (tab === 'detail' && b.classList.contains('tab-btn') && b.dataset.tabLink === 'today')) b.setAttribute('aria-current', 'page');
       else b.removeAttribute('aria-current');
     });
     if (!opts.silent) {
@@ -513,8 +513,21 @@
 
 
   /* '오늘' 첫 화면: 신호·날씨·주차·AED·지하철을 한 줄씩 요약. 값은 아래 상세 화면과 같은 계산을 그대로 쓴다. */
+  /* 비 올 가능성이 큰 시간 중 '처음 이어지는 구간'만 돌려준다(떨어진 시간을 한 구간으로 합치지 않기 위해). */
+  function rainRun(dk) {
+    if (dk !== TODAY || state.wxLive.status !== 'live') return [];
+    const wet = h => (h.mm || 0) > 0 || (h.p || 0) >= 60;
+    const hs = state.wxLive.hours.filter(h => h.t.slice(0, 10) === dk);
+    const i = hs.findIndex(wet);
+    if (i < 0) return [];
+    const run = [hs[i]];
+    for (let k = i + 1; k < hs.length && wet(hs[k]) && +hs[k].t.slice(11, 13) === +hs[k - 1].t.slice(11, 13) + 1; k++) run.push(hs[k]);
+    return run;
+  }
+
   function renderBrief() {
     if (!$('#brief') || !state.data) return;
+    if (!state.aed) { $('#bAedS').textContent = 'AED 위치는 긴급연락에서 확인'; $('#bAedV').textContent = '보기 ›'; }
     const d = state.data, dk = state.dateKey;
     const risk = riskFor(dk), g = risk.gradeAdj, main = mainShow(dk);
     const wxDay = d.weather.days.find(x => x.date === dk);
@@ -535,15 +548,17 @@
     // 공유용 한 문장 결론 (맨 위)
     const feel = { safe: '한산해요', caution: '조금 붐벼요', busy: '붐벼요', danger: '매우 붐벼요' }[g.key] || '확인하세요';
     const lead = dk === TODAY ? '오늘은' : `${md(dk)}(${wd(dk)})은`;
-    const rainH = dk === TODAY && state.wxLive.status === 'live' ? state.wxLive.hours.filter(h => h.t.slice(0, 10) === dk && ((h.mm || 0) > 0 || (h.p || 0) >= 60)) : [];
+    const rainH = rainRun(dk);
     const tail = main ? ` ${fmtMin(((toMin(main.start) - GRADE_X[g.key]) % 1440 + 1440) % 1440)}까지 도착하세요.`
       : (rainH.length ? ` 비 올 수 있는 ${+rainH[0].t.slice(11, 13)}~${+rainH[rainH.length - 1].t.slice(11, 13) + 1}시는 피하세요.` : '');
     $('#briefLine').textContent = `${lead} ${feel}.${tail}`;
 
+    $('#bParkS').textContent = '주차 정보 없음'; $('#bParkV').textContent = '—'; $('#bParkV').className = 'bv num';
+
     // 날씨
     const lc = dk === TODAY ? liveNow() : null;
     let wxS = '예보 없음', wxV = '—';
-    const hrs = dk === TODAY && state.wxLive.status === 'live' ? state.wxLive.hours.filter(h => h.t.slice(0, 10) === dk && ((h.mm || 0) > 0 || (h.p || 0) >= 60)) : [];
+    const hrs = rainRun(dk);
     if (lc) {
       wxV = `${Math.round(lc.temperature_2m)}°`;
       wxS = condShort(wmoCond(lc.weather_code)) + (hrs.length ? ` · ${+hrs[0].t.slice(11, 13)}~${+hrs[hrs.length - 1].t.slice(11, 13) + 1}시 비 가능` : '');
@@ -557,15 +572,16 @@
     const lv = d.live;
     if (lv && lv.capacity) {
       const pct = Math.round((lv.realtime_parked / lv.capacity) * 100);
-      $('#bParkS').textContent = `${nfmt(lv.realtime_parked)} / ${nfmt(lv.capacity)}면 · ` + (lv.src === 'live' ? `${hmOf(lv.at)} 기준` : `${md(lv.date)} 수집`);
+      const isLive = lv.src === 'live';
+      $('#bParkS').textContent = `${nfmt(lv.realtime_parked)} / ${nfmt(lv.capacity)}면 · ` + (isLive ? (dk === TODAY ? `${hmOf(lv.at)} 기준` : `지금(${hmOf(lv.at)}) 기준`) : `${md(lv.date)} 수집`);
       const pv = $('#bParkV'); pv.textContent = `${pct}%`;
-      pv.className = 'bv num ' + (pct >= 90 ? 'is-danger' : pct >= 70 ? 'is-busy' : pct >= 50 ? 'is-caution' : 'is-safe');
+      pv.className = 'bv num' + (isLive && dk === TODAY ? ' ' + (pct >= 90 ? 'is-danger' : pct >= 70 ? 'is-busy' : pct >= 50 ? 'is-caution' : 'is-safe') : '');
     }
 
     // 가까운 AED (공원 중심 기준 가장 가까운 등록분)
     const a = state.aed;
     const near = a && Array.isArray(a.items) ? a.items.filter(it => /한국체육산업개발/.test(it.org) && it.dist_m != null).sort((p, q) => p.dist_m - q.dist_m)[0] : null;
-    $('#bAedS').textContent = near ? near.place.replace(/\s+/g, ' ') : 'AED 위치는 긴급연락에서 확인';
+    $('#bAedS').textContent = near ? `공원 중심에서 가까운 곳 · ${near.place.replace(/\s+/g, ' ')}` : 'AED 위치는 긴급연락에서 확인';
     $('#bAedV').textContent = near ? `${nfmt(near.dist_m)}m` : '보기 ›';
   }
 
