@@ -267,7 +267,10 @@
         }
         setTab(b.dataset.tabLink, { push: true, focus: true });
         const tgt = b.dataset.scroll && document.getElementById(b.dataset.scroll);
-        if (tgt && !tgt.hidden) setTimeout(() => tgt.scrollIntoView({ block: 'start' }), 0);
+        if (tgt && !tgt.hidden) {
+          if (tgt.tagName === 'DETAILS') tgt.open = true;
+          setTimeout(() => tgt.scrollIntoView({ block: 'start' }), 0);
+        }
       });
     });
     // 뒤로·앞으로 가기, 동적으로 그린 링크(#sources 등). 화면 이름이 아닌 해시(#main 건너뛰기 등)는 그대로 둔다.
@@ -1447,16 +1450,15 @@
     { k: 'senior', label: '고령자' },
   ];
 
-  function renderPersona() {
+  function personaData(p) {
     const d = state.data;
-    const p = state.persona;
 
     const v = venueForDate(state.dateKey);
     const lotId = lotIdOf(v.nearest_parking) || 'P5';
     const walk = (String(v.nearest_parking).match(/도보\s*[0-9~]+분/) || [])[0] || '도보 5분 내외';
     const gate = (v.gates || [])[0] || '남2문';
 
-    const data = {
+    return {
       general: {
         rows: [
           ['이동', `5·9호선 올림픽공원역 3번 출구 → ${esc(v.name)}까지 도보 10분`],
@@ -1471,7 +1473,7 @@
           ['편의', '장애인 주차구역은 각 주차장 안내문 확인 · 공연장별 휠체어 지정석 운영(현장 안내원)'],
           ['요금', '장애인 복지카드 제시 시 주차요금 50%'],
         ],
-        note: state.subway ? '5호선 올림픽공원역 엘리베이터 앞 문은 안전지도 아래 지하철 카드를 보세요. 공원 안 시설은 안내센터(02-2180-3564~5)에 확인을 권장해요.' : '엘리베이터 정보는 공식 안내에 없어요. 방문 전 안내센터(02-2180-3564~5)에 확인을 권장해요.',
+        note: state.subway ? '5호선 올림픽공원역 엘리베이터 앞 문은 안전지도의 ‘지하철 엘리베이터 타는 곳’을 펼쳐 보세요. 공원 안 시설은 안내센터(02-2180-3564~5)에 확인을 권장해요.' : '엘리베이터 정보는 공식 안내에 없어요. 방문 전 안내센터(02-2180-3564~5)에 확인을 권장해요.',
       },
       stroller: {
         rows: [
@@ -1490,11 +1492,35 @@
         note: '안내센터에서 휠체어 대여 등 편의 제공 여부를 확인할 수 있어요.',
       },
     }[p];
+  }
+
+  function renderPersona() {
+    const p = state.persona;
+    const data = personaData(p);
 
     $('#planMoreT').textContent = p === 'general' ? '이동·주차·요금 자세히' : `${PERSONA_LABEL[p]} 이용 안내 자세히`;
     $('#bfRows').innerHTML = data.rows.map(([k, val]) =>
       `<div><dt>${esc(k)}</dt><dd>${val}</dd></div>`).join('');
     $('#bfNote').textContent = data.note;
+    renderCareAcc();
+  }
+
+  /* 안전지도 아래 '동행자별 안내' — FAQ와 같은 세로 아코디언(처음엔 모두 접힘, 한 번에 하나만 열림).
+     내용은 혼잡 상세의 동행별 안내와 같은 데이터. 요금 줄은 넣지 않는다. */
+  function renderCareAcc() {
+    ['wheel', 'stroller', 'senior'].forEach(k => {
+      const box = document.getElementById('care-' + k);
+      if (!box) return;
+      const data = personaData(k);
+      box.innerHTML = `<dl class="rows">${data.rows.filter(([t]) => t !== '요금').map(([t, val]) =>
+        `<div><dt>${esc(t)}</dt><dd>${val}</dd></div>`).join('')}</dl><p class="fine">${esc(data.note)}</p>`;
+    });
+  }
+  function wireCareAcc() {
+    const all = () => Array.from(document.querySelectorAll('#careAcc details'));
+    all().forEach(dt => dt.addEventListener('toggle', () => {
+      if (dt.open) all().forEach(o => { if (o !== dt && o.open) o.open = false; });
+    }));
   }
 
   /* ─────────────────────────────── FAQ · 연락 · 출처 */
@@ -1749,6 +1775,7 @@
     const qw = new URLSearchParams(location.search).get('wx');
     if (['rain', 'heat', 'cold', 'clear'].includes(qw)) state.wxSel = qw;
     wireTabs();
+    wireCareAcc();
     wireControls();
     renderToday();
     renderMap();

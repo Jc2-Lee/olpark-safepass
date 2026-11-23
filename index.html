@@ -215,13 +215,22 @@
       </article>
       <aside class="card detail" id="mapDetail" aria-live="polite"></aside>
     </div>
-    <article class="card subway-card" id="subwayCard" hidden>
-      <h2>휠체어·유모차로 지하철 탈 때 — 올림픽공원역 5호선</h2>
-      <p class="sub-lead">엘리베이터와 가장 가까운 문에서 타고 내리면 승강장에서 바로 엘리베이터를 탈 수 있어요.</p>
-      <div class="sub-dirs" id="subwayDirs"></div>
-      <ol class="sub-path" id="subwayPath"></ol>
-      <p class="fine" id="subwayNote"></p>
-    </article>
+    <!-- 동행자별 안내: FAQ와 같은 세로 아코디언(처음엔 모두 접힘, 한 번에 하나만 열림) -->
+    <div class="care-acc" id="careAcc">
+      <h2 class="care-acc-t">함께 오는 분이 있다면 <small>눌러서 펼쳐 보세요</small></h2>
+      <details class="card faq-group" data-k="wheel"><summary>휠체어로 오실 때</summary><div class="care-body" id="care-wheel"></div></details>
+      <details class="card faq-group" data-k="stroller"><summary>유모차와 오실 때</summary><div class="care-body" id="care-stroller"></div></details>
+      <details class="card faq-group" data-k="senior"><summary>어르신과 오실 때</summary><div class="care-body" id="care-senior"></div></details>
+      <details class="card faq-group subway-card" id="subwayCard" data-k="subway" hidden>
+        <summary>지하철 엘리베이터 타는 곳 <small>5호선</small></summary>
+        <div class="care-body">
+          <p class="sub-lead">휠체어·유모차라면 엘리베이터와 가장 가까운 문에서 타고 내리세요. 승강장에서 바로 엘리베이터를 탈 수 있어요.</p>
+          <div class="sub-dirs" id="subwayDirs"></div>
+          <ol class="sub-path" id="subwayPath"></ol>
+          <p class="fine" id="subwayNote"></p>
+        </div>
+      </details>
+    </div>
     <p class="fine">공연장·지하철역·호수·광장은 OpenStreetMap 좌표로, 북2문·서1문·남2문은 인근 공공자전거 대여소 좌표로 그린 근사 위치예요. 공식 좌표를 확인하지 못한 주차장·출입문·공연장은 지도에 표시하지 않았고, 공원 경계선은 개략선이에요. 위치는 현장 안내도와 함께 확인하세요.</p>
   </section>
 

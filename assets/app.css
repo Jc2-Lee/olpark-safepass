@@ -769,3 +769,15 @@ a { color: var(--accent); }
   .tab-btn { font-size: .8rem; }
 }
 .brief-date, .faq-group > summary small { font-size: .9rem; }
+
+/* 안전지도 '함께 오는 분이 있다면' — FAQ 아코디언과 같은 모양 */
+.care-acc { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+.care-acc-t { font-size: 1.1rem; font-weight: 800; margin: 0 2px 2px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.care-acc-t small { font-size: .9rem; font-weight: 600; color: var(--muted); }
+.care-acc details[hidden] { display: none; }
+.care-acc .subway-card { margin-top: 0; }
+.care-acc summary small { font-size: .9rem; font-weight: 700; color: var(--muted); margin-left: auto; }
+.care-body { padding: 4px 20px 18px; }
+.care-body .rows > div { font-size: .95rem; }
+.care-body .fine { margin-top: 10px; }
+@media (max-width: 760px) { .care-body { padding: 4px 16px 16px; } .care-body .rows > div { grid-template-columns: 64px 1fr; } }
