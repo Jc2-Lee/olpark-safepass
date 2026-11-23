@@ -1,0 +1,42 @@
+# 올림픽공원 주변 자동심장충격기(AED) 위치를 매주 받아 data/aed.json 으로 저장한다.
+# 키는 Secret AED_SERVICE_KEY(없으면 KMA_SERVICE_KEY — 공공데이터포털 계정 키는 하나)로만 읽는다.
+# 키가 없으면 스크립트가 아무 것도 하지 않고 끝난다.
+name: AED 위치 갱신
+
+on:
+  schedule:
+    - cron: '10 18 * * 0'   # 매주 월요일 03:10 KST
+  workflow_dispatch:
+  push:                     # TEMP-AED-TEST: 브랜치 확인용, PR 전에 지움
+    branches: [feat/aed]
+    paths: ['scripts/fetch_aed.py', '.github/workflows/aed.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: aed
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: AED 위치 받기
+        env:
+          AED_SERVICE_KEY: ${{ secrets.AED_SERVICE_KEY }}
+          KMA_SERVICE_KEY: ${{ secrets.KMA_SERVICE_KEY }}
+        run: python3 scripts/fetch_aed.py
+      - name: 바뀌었으면 커밋
+        run: |
+          if [ -n "$(git status --porcelain data/aed.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/aed.json
+            git commit -m "chore: AED 위치 갱신"
+            git pull --rebase --autostash
+            git push
+          else
+            echo "변경 없음"
+          fi
