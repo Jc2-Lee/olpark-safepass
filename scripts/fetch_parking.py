@@ -53,8 +53,19 @@ def parse_parking_sum(text):
     raise RuntimeError(f'응답에서 parking_sum 을 찾지 못함: {text[:200]}')
 
 
+def normalize_key(raw):
+    """Secret 에 키만 넣었든, 개방목록 페이지의 호출 URL 전체(…?apiKey=…)나 'apiKey=…' 를 넣었든 키만 꺼낸다."""
+    raw = (raw or '').strip().strip('"\'')
+    if '=' in raw or '?' in raw:
+        q = raw.split('?', 1)[1] if '?' in raw else raw
+        for k, v in urllib.parse.parse_qsl(q, keep_blank_values=True):
+            if k.lower() == 'apikey':
+                return v.strip()
+    return raw
+
+
 def main():
-    key = os.environ.get('PARKING_API_KEY', '').strip()
+    key = normalize_key(os.environ.get('PARKING_API_KEY', ''))
     if not key:
         print('PARKING_API_KEY 가 없어 건너뜀 — 웹앱은 수집 시점 주차 값을 씁니다.')
         return 0
@@ -63,8 +74,11 @@ def main():
         req = urllib.request.Request(url, headers={'User-Agent': 'olpark-safepass-bot'})
         with urllib.request.urlopen(req, timeout=30) as r:
             body = r.read().decode('utf-8', 'replace')
-    except (urllib.error.HTTPError, urllib.error.URLError) as e:
-        raise RuntimeError(f'호출 실패 — {e}')
+    except urllib.error.HTTPError as e:
+        hint = ' — Secret PARKING_API_KEY 값(키)을 다시 확인하세요' if e.code == 401 else ''
+        raise RuntimeError(f'호출 실패 — HTTP {e.code}{hint}')
+    except urllib.error.URLError as e:
+        raise RuntimeError(f'호출 실패 — {e.reason}')
     code, parked = parse_parking_sum(body)
     if parked < 0 or parked > CAPACITY * 2:
         raise RuntimeError(f'주차대수 값이 이상함({parked}) — 저장하지 않음')
