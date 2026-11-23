@@ -7,9 +7,6 @@ on:
   schedule:
     - cron: '20 18 * * 0'   # 매주 월요일 03:20 KST
   workflow_dispatch:
-  push:                     # TEMP-SUBWAY-TEST: 브랜치 확인용, PR 전에 지움
-    branches: [feat/subway]
-    paths: ['scripts/fetch_subway.py', '.github/workflows/subway.yml']
 
 permissions:
   contents: write
