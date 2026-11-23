@@ -1,0 +1,159 @@
+{
+ "source": "서울교통공사 빠른하차정보(15143840)·편의시설위치정보 엘리베이터(15143841)",
+ "fetched_at": "2026-11-23T15:04:27+09:00",
+ "station": "올림픽공원",
+ "exits": [
+  {
+   "lineNm": "5호선",
+   "stnNm": "올림픽공원",
+   "upbdnbSe": "상행",
+   "drtnInfo": "둔촌동",
+   "qckgffVhclDoorNo": "3-2",
+   "plfmCmgFac": "엘리베이터",
+   "facPstnNm": "둔촌동 방면3-2",
+   "elvtrNo": "0077-287",
+   "fwkPstnNm": "올림픽공원(5) B2",
+   "crtrYmd": "20241231"
+  },
+  {
+   "lineNm": "5호선",
+   "stnNm": "올림픽공원",
+   "upbdnbSe": "상행",
+   "drtnInfo": "둔촌동",
+   "qckgffVhclDoorNo": "4-1",
+   "plfmCmgFac": "계단",
+   "facPstnNm": "",
+   "elvtrNo": "",
+   "fwkPstnNm": "",
+   "crtrYmd": "20241231"
+  },
+  {
+   "lineNm": "5호선",
+   "stnNm": "올림픽공원",
+   "upbdnbSe": "상행",
+   "drtnInfo": "둔촌동",
+   "qckgffVhclDoorNo": "5-4",
+   "plfmCmgFac": "계단",
+   "facPstnNm": "",
+   "elvtrNo": "",
+   "fwkPstnNm": "",
+   "crtrYmd": "20241231"
+  },
+  {
+   "lineNm": "5호선",
+   "stnNm": "올림픽공원",
+   "upbdnbSe": "상행",
+   "drtnInfo": "둔촌동",
+   "qckgffVhclDoorNo": "6-1",
+   "plfmCmgFac": "에스컬레이터",
+   "facPstnNm": "둔촌동 방면6-1",
+   "elvtrNo": "1809-917",
+   "fwkPstnNm": "올림픽공원(5) B2",
+   "crtrYmd": "20241231"
+  },
+  {
+   "lineNm": "5호선",
+   "stnNm": "올림픽공원",
+   "upbdnbSe": "상행",
+   "drtnInfo": "둔촌동",
+   "qckgffVhclDoorNo": "6-1",
+   "plfmCmgFac": "에스컬레이터",
+   "facPstnNm": "둔촌동 방면6-1",
+   "elvtrNo": "1809-920",
+   "fwkPstnNm": "올림픽공원(5) B2",
+   "crtrYmd": "20241231"
+  },
+  {
+   "lineNm": "5호선",
+   "stnNm": "올림픽공원",
+   "upbdnbSe": "하행",
+   "drtnInfo": "방이",
+   "qckgffVhclDoorNo": "3-4",
+   "plfmCmgFac": "에스컬레이터",
+   "facPstnNm": "방이 방면3-4",
+   "elvtrNo": "1811-199",
+   "fwkPstnNm": "올림픽공원(5) B2",
+   "crtrYmd": "20241231"
+  },
+  {
+   "lineNm": "5호선",
+   "stnNm": "올림픽공원",
+   "upbdnbSe": "하행",
+   "drtnInfo": "방이",
+   "qckgffVhclDoorNo": "3-4",
+   "plfmCmgFac": "에스컬레이터",
+   "facPstnNm": "방이 방면3-4",
+   "elvtrNo": "1811-200",
+   "fwkPstnNm": "올림픽공원(5) B2",
+   "crtrYmd": "20241231"
+  },
+  {
+   "lineNm": "5호선",
+   "stnNm": "올림픽공원",
+   "upbdnbSe": "하행",
+   "drtnInfo": "방이",
+   "qckgffVhclDoorNo": "4-1",
+   "plfmCmgFac": "계단",
+   "facPstnNm": "",
+   "elvtrNo": "",
+   "fwkPstnNm": "",
+   "crtrYmd": "20241231"
+  },
+  {
+   "lineNm": "5호선",
+   "stnNm": "올림픽공원",
+   "upbdnbSe": "하행",
+   "drtnInfo": "방이",
+   "qckgffVhclDoorNo": "6-3",
+   "plfmCmgFac": "엘리베이터",
+   "facPstnNm": "방이 방면6-3",
+   "elvtrNo": "0077-288",
+   "fwkPstnNm": "올림픽공원(5) B2",
+   "crtrYmd": "20241231"
+  }
+ ],
+ "elevators": [
+  {
+   "lineNm": "5호선",
+   "stnNm": "올림픽공원",
+   "elvtrSn": "0077-287",
+   "vcntEntrcNo": "내부",
+   "dtlPstn": "둔촌동 방면3-2",
+   "bgngFlrGrndUdgdSe": "지하",
+   "bgngFlr": "B2",
+   "endFlrGrndUdgdSe": "지하",
+   "endFlr": "B3",
+   "pscpNope": "15",
+   "oprtngSitu": "M",
+   "crtrYmd": "20210527"
+  },
+  {
+   "lineNm": "5호선",
+   "stnNm": "올림픽공원",
+   "elvtrSn": "0077-288",
+   "vcntEntrcNo": "내부",
+   "dtlPstn": "방이 방면6-3",
+   "bgngFlrGrndUdgdSe": "지하",
+   "bgngFlr": "B2",
+   "endFlrGrndUdgdSe": "지하",
+   "endFlr": "B3",
+   "pscpNope": "15",
+   "oprtngSitu": "M",
+   "crtrYmd": "20210527"
+  },
+  {
+   "lineNm": "5호선",
+   "stnNm": "올림픽공원",
+   "elvtrSn": "0087-506",
+   "vcntEntrcNo": "2",
+   "dtlPstn": "2번 출입구",
+   "bgngFlrGrndUdgdSe": "지하",
+   "bgngFlr": "B2",
+   "endFlrGrndUdgdSe": "지상",
+   "endFlr": "1",
+   "pscpNope": "15",
+   "oprtngSitu": "M",
+   "crtrYmd": "20210527"
+  }
+ ]
+}

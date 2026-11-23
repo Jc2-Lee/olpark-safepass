@@ -82,6 +82,13 @@ scripts/fetch_parking.py  실시간 주차현황 받기
 - 화면: 긴급연락 탭의 ‘가까운 자동심장충격기’ 카드. 공연장을 고르면 설치 장소 이름에 그 공연장이 들어간 AED를 먼저, 공원 광장 경비초소의 AED를 다음에 보여 줍니다. 좌표는 등록 주소 기준이라 여러 대가 한 점에 겹치는 경우가 있어 거리순 정렬에는 쓰지 않습니다.
 - 확인: Actions → ‘AED 위치 갱신’ → Run workflow.
 
+## 지하철 엘리베이터(올림픽공원역)
+
+- 출처: 서울교통공사 ‘빠른하차정보’([15143840](https://www.data.go.kr/data/15143840/openapi.do), `getFstExit`) · ‘편의시설위치정보’([15143841](https://www.data.go.kr/data/15143841/openapi.do), `getFcElvtr`).
+- `scripts/fetch_subway.py`가 Secret `PUBLIC_DATA_KEY`로 올림픽공원역만 받아 `data/subway.json`에 저장하고, `.github/workflows/subway.yml`이 매주 월요일 03:20(KST)에 실행합니다. 실패하거나 올림픽공원역 행이 없으면 이전 파일을 남깁니다.
+- 화면: 안전지도 아래 ‘휠체어·유모차로 지하철 탈 때’ 카드(방면별 엘리베이터 앞 하차 문, 승강장→대합실→출입구 엘리베이터 경로)와 오늘 탭 휠체어·유모차 안내의 ‘지하철’ 줄.
+- 2026-11-23 확인: 두 API 모두 5호선만 있고 9호선 올림픽공원역 행은 없습니다.
+
 ## 로컬에서 보기
 
 ```bash
