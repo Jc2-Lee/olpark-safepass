@@ -543,26 +543,13 @@
     $('#briefDate').textContent = `${+dk.slice(5, 7)}월 ${+dk.slice(8, 10)}일 ${wd(dk)}요일` + (dk === TODAY ? ' · 오늘' : '') + (dk === TODAY && d.live && d.live.src === 'live' ? ` · ${hmOf(d.live.at)} 기준` : '');
     $('#briefGrade').textContent = GRADE_TEXT[g.key] || g.label;
     $('#briefSub').textContent = main
-      ? `${main.start} ${main.ev.title} · 주차장이 가장 많이 찰 때 ${risk.occ.pct}%로 예상`
-      : (risk.adj ? `공연은 없지만 ${MODE_LABEL[risk.mode]} 때문에 한 단계 높여 안내해요. 주차장 예상 ${risk.occ.pct}%` : (g.key === 'safe' ? '예정된 공연이 없어 주차장이 여유로운 날이에요.' : `주차장 예상 ${risk.occ.pct}%`));
+      ? `${main.start} ${main.ev.title} · 예상 주차 점유 ${risk.occ.pct}%`
+      : (risk.adj ? `공연은 없지만 ${MODE_LABEL[risk.mode]} 영향으로 한 단계 높여 안내해요. 예상 주차 점유 ${risk.occ.pct}%` : (g.key === 'safe' ? '예정된 공연이 없어 주차장이 여유로운 날이에요.' : `예상 주차 점유 ${risk.occ.pct}%`));
     if (main) {
       const hm = fmtMin(((toMin(main.start) - GRADE_X[g.key]) % 1440 + 1440) % 1440);
-      $('#briefGo').textContent = `${hm}까지 도착하시면 편해요 (공연 ${GRADE_X[g.key]}분 전)`;
+      $('#briefGo').textContent = `추천: ${hm}까지 도착 (공연 ${GRADE_X[g.key]}분 전)`;
     } else {
-      $('#briefGo').textContent = g.key === 'safe' ? '언제 오셔도 여유로워요' : '이동 시간을 넉넉히 잡으세요';
-    }
-    // 피할 시간: 공연일에만, 자체 예측 곡선에서 가장 붐비는 구간
-    const av = $('#parkAvoid');
-    if (av) {
-      if (main) {
-        const { slots, vals } = timeline(dk);
-        const peak = Math.max(...vals);
-        const si = vals.findIndex(v => v >= peak - 4);
-        let ei = si;
-        for (let i = si; i < vals.length; i++) if (vals[i] >= peak - 4) ei = i;
-        av.innerHTML = `<b>피할 시간</b> ${fmtMin(slots[si])}~${fmtMin(slots[ei] + 30)} 가장 붐벼요 <small>(예측)</small>`;
-        av.hidden = false;
-      } else av.hidden = true;
+      $('#briefGo').textContent = g.key === 'safe' ? '추천: 언제 와도 여유로워요' : '추천: 이동 시간을 넉넉히 잡으세요';
     }
 
     // 공유용 한 문장 결론 (맨 위)
@@ -572,8 +559,6 @@
     const tail = main ? ` ${fmtMin(((toMin(main.start) - GRADE_X[g.key]) % 1440 + 1440) % 1440)}까지 도착하세요.`
       : (rainH.length ? ` 비 올 수 있는 ${+rainH[0].t.slice(11, 13)}~${+rainH[rainH.length - 1].t.slice(11, 13) + 1}시는 피하세요.` : '');
     $('#briefLine').textContent = `${lead} ${feel}.${tail}`;
-
-    $('#bParkS').textContent = '주차 정보 없음'; $('#bParkV').textContent = '—'; $('#bParkV').className = 'pk-v num';
 
     // 날씨
     const lc = dk === TODAY ? liveNow() : null;
@@ -588,18 +573,30 @@
     }
     $('#bWxS').textContent = wxS; $('#bWxV').textContent = wxV;
 
-    // 주차(실측·실시간)
+    // 주차: 오늘은 실측값(동2문·남2문·북2문 합계), 다른 날짜는 예측값. 공연일엔 가장 붐비는 시간을 덧붙인다.
+    let busyTxt = '';
+    if (main) {
+      const { slots, vals } = timeline(dk);
+      const peak = Math.max(...vals);
+      const si = vals.findIndex(v => v >= peak - 4);
+      let ei = si;
+      for (let i = si; i < vals.length; i++) if (vals[i] >= peak - 4) ei = i;
+      busyTxt = ` · ${fmtMin(slots[si])}~${fmtMin(slots[ei] + 30)} 가장 붐빔`;
+    }
+    const pv = $('#bParkV');
+    pv.className = 'bv num';
     const lv = d.live;
-    // 다른 날짜를 볼 때 '지금' 주차 값은 그 날과 상관없으니 숨긴다
-    if ($('.pk-now')) $('.pk-now').hidden = dk !== TODAY;
-    if (lv && lv.capacity) {
+    if (dk !== TODAY) {
+      $('#bParkS').textContent = `예상 최대 ${risk.occ.pct}%` + (busyTxt || ' · 공연 없음');
+      pv.textContent = '지도 ›';
+    } else if (lv && lv.capacity) {
       const pct = Math.round((lv.realtime_parked / lv.capacity) * 100);
       const isLive = lv.src === 'live';
-      const word = pct >= 90 ? '거의 꽉 참' : pct >= 70 ? '붐빔' : pct >= 50 ? '보통' : '여유';
-      $('#parkNowK') && ($('#parkNowK').textContent = isLive ? '지금 주차장' : '최근 주차 현황');
-      $('#bParkS').textContent = `${nfmt(lv.realtime_parked)} / ${nfmt(lv.capacity)}면 차 있음 · ` + (isLive ? `${hmOf(lv.at)} 기준` : `${md(lv.date)} 수집(지금 값 아님)`) + ' · 동2문·남2문·북2문 주차장 합계';
-      const pv = $('#bParkV'); pv.textContent = isLive ? `${pct}% · ${word}` : `${pct}%`;
-      pv.className = 'pk-v num' + (isLive ? ' ' + (pct >= 90 ? 'is-danger' : pct >= 70 ? 'is-busy' : pct >= 50 ? 'is-caution' : 'is-safe') : '');
+      $('#bParkS').textContent = `${nfmt(lv.realtime_parked)} / ${nfmt(lv.capacity)}면 · ` + (isLive ? `${hmOf(lv.at)} 기준` : `${md(lv.date)} 수집`) + busyTxt;
+      pv.textContent = `${pct}%`;
+      if (isLive) pv.className += ' ' + (pct >= 90 ? 'is-danger' : pct >= 70 ? 'is-busy' : pct >= 50 ? 'is-caution' : 'is-safe');
+    } else {
+      $('#bParkS').textContent = '주차 정보 없음' + busyTxt; pv.textContent = '—';
     }
 
     // 가까운 AED (공원 중심 기준 가장 가까운 등록분)
@@ -611,35 +608,24 @@
     renderTransit(main);
   }
 
-  /* 오늘 화면 '지하철·버스로 오실 때' — appdata.access(공식 안내)와 data/subway.json(서울교통공사)만 쓴다.
+  /* 오늘 화면 지하철·버스 줄 — appdata.access(공식 안내)와 data/subway.json(서울교통공사)만 쓴다.
      실시간 도착 시각은 연결된 데이터가 없어 보여 주지 않는다. */
   function renderTransit(main) {
-    if (!$('#transitCard')) return;
+    if (!$('#trSubS')) return;
     const tr = (state.data.access || {}).transit || {};
     const sub0 = (tr.subway || [])[0] || '';
-    const m = sub0.match(/^(.*?)\s*(올림픽공원역)\s*(\d+번 출구)(?:\((.*?)\))?/);
+    const m = sub0.match(/(\d+번 출구)/);
     const walk = ((state.data.access.routes || []).find(r => /지하철/.test(r.title)) || {}).steps || [];
-    const walkTxt = (walk[1] || '').replace('공원 진입 후 도보', '공원에 들어와서 걸어서');
-    if (m) {
-      $('#trSubV').innerHTML = `${esc(m[2])} <em>${esc(m[3])}</em>`;
-      $('#trSubS').textContent = [m[1], m[4], walkTxt].filter(Boolean).join(' · ');
-    }
+    const walkTxt = (walk[1] || '').replace('공원 진입 후 도보', '걸어서');
+    const exitNo = state.subway ? ((state.subway.elevators || []).find(e => e.vcntEntrcNo && e.vcntEntrcNo !== '내부') || {}).vcntEntrcNo : null;
+    $('#trSubS').textContent = [m && m[1], walkTxt, exitNo && `엘리베이터 ${exitNo}번 출입구`].filter(Boolean).join(' · ');
     // 버스: 오늘 공연장 출입문과 같은 이름의 정류장을 먼저, 없으면 첫 번째(동2문)
     const buses = tr.bus || [];
     const vgates = main ? ((state.data.venues.find(v => v.key === main.ev.venue_key) || {}).gates || []) : [];
     const bus = buses.find(b => vgates.some(gn => b.gate.startsWith(gn))) || buses[0];
     if (bus) {
-      $('#trBusV').innerHTML = `<em>${esc(bus.gate)}</em> 쪽 정류장`;
-      $('#trBusS').textContent = bus.lines.replace('공항 ', '공항버스 ').replace(/경기 /, '경기버스 ').split(' / ').join(' · ');
-    }
-    // 엘리베이터: 5호선만 데이터 있음
-    const doors = subwayElevDoors();
-    const exitNo = state.subway ? ((state.subway.elevators || []).find(e => e.vcntEntrcNo && e.vcntEntrcNo !== '내부') || {}).vcntEntrcNo : null;
-    if (doors.length || exitNo) {
-      $('#trElevV').innerHTML = exitNo ? `5호선 <em>${esc(exitNo)}번 출입구</em>` : '5호선';
-      const dtxt = doors.map(d => `${esc((SUBWAY_DIR[d.dir] || {}).train || d.dir + ' 방면')} <b>${esc(d.door)}</b>`).join(' · ');
-      $('#trElevS').innerHTML = (dtxt ? `열차 ${dtxt} 문에서 내리면 엘리베이터가 바로 앞이에요. ` : '') + '9호선 엘리베이터 정보는 없어요.';
-      $('#trElev').hidden = false;
+      $('#trBusV').textContent = `버스 ${bus.gate} 정류장`;
+      $('#trBusS').textContent = bus.lines.replace('공항 ', '공항 ').split(' / ').join(' · ');
     }
   }
 
