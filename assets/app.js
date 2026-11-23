@@ -9,7 +9,7 @@
   const TODAY = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
   const WD = ['일', '월', '화', '수', '목', '금', '토'];
   // 메인 메뉴: 오늘·안전지도·질문·긴급연락 / 푸터: 출처·이용안내·개인정보·문의
-  const TABS = ['today', 'map', 'faq', 'emergency', 'sources', 'terms', 'privacy', 'contact'];
+  const TABS = ['today', 'detail', 'map', 'faq', 'emergency', 'sources', 'terms', 'privacy', 'contact'];
 
   const state = {
     data: null,
@@ -508,6 +508,65 @@
     renderGantt(shows);
     renderChart(risk, main, shows);
     renderSums();
+    renderBrief();
+  }
+
+
+  /* '오늘' 첫 화면: 신호·날씨·주차·AED·지하철을 한 줄씩 요약. 값은 아래 상세 화면과 같은 계산을 그대로 쓴다. */
+  function renderBrief() {
+    if (!$('#brief') || !state.data) return;
+    const d = state.data, dk = state.dateKey;
+    const risk = riskFor(dk), g = risk.gradeAdj, main = mainShow(dk);
+    const wxDay = d.weather.days.find(x => x.date === dk);
+    setGradeVars($('#brief'), g.key);
+    $('#briefLamp').dataset.g = g.key;
+    $('#briefDate').textContent = `${+dk.slice(5, 7)}월 ${+dk.slice(8, 10)}일 ${wd(dk)}요일` + (dk === TODAY ? ' · 오늘' : '') + (dk === TODAY && d.live && d.live.src === 'live' ? ` · ${hmOf(d.live.at)} 기준` : '');
+    $('#briefGrade').textContent = GRADE_TEXT[g.key] || g.label;
+    $('#briefSub').textContent = main
+      ? `${main.start} ${main.ev.title} · 예상 주차 점유 ${risk.occ.pct}%`
+      : (risk.adj ? `공연은 없지만 ${MODE_LABEL[risk.mode]} 영향으로 한 단계 높여 안내해요. 예상 주차 점유 ${risk.occ.pct}%` : (g.key === 'safe' ? '예정된 공연이 없어 주차장이 여유로운 날이에요.' : `예상 주차 점유 ${risk.occ.pct}%`));
+    if (main) {
+      const hm = fmtMin(((toMin(main.start) - GRADE_X[g.key]) % 1440 + 1440) % 1440);
+      $('#briefGo').textContent = `추천: ${hm}까지 도착 (공연 ${GRADE_X[g.key]}분 전)`;
+    } else {
+      $('#briefGo').textContent = g.key === 'safe' ? '추천: 언제 와도 여유로워요' : '추천: 이동 시간을 넉넉히 잡으세요';
+    }
+
+    // 공유용 한 문장 결론 (맨 위)
+    const feel = { safe: '한산해요', caution: '조금 붐벼요', busy: '붐벼요', danger: '매우 붐벼요' }[g.key] || '확인하세요';
+    const lead = dk === TODAY ? '오늘은' : `${md(dk)}(${wd(dk)})은`;
+    const rainH = dk === TODAY && state.wxLive.status === 'live' ? state.wxLive.hours.filter(h => h.t.slice(0, 10) === dk && ((h.mm || 0) > 0 || (h.p || 0) >= 60)) : [];
+    const tail = main ? ` ${fmtMin(((toMin(main.start) - GRADE_X[g.key]) % 1440 + 1440) % 1440)}까지 도착하세요.`
+      : (rainH.length ? ` 비 올 수 있는 ${+rainH[0].t.slice(11, 13)}~${+rainH[rainH.length - 1].t.slice(11, 13) + 1}시는 피하세요.` : '');
+    $('#briefLine').textContent = `${lead} ${feel}.${tail}`;
+
+    // 날씨
+    const lc = dk === TODAY ? liveNow() : null;
+    let wxS = '예보 없음', wxV = '—';
+    const hrs = dk === TODAY && state.wxLive.status === 'live' ? state.wxLive.hours.filter(h => h.t.slice(0, 10) === dk && ((h.mm || 0) > 0 || (h.p || 0) >= 60)) : [];
+    if (lc) {
+      wxV = `${Math.round(lc.temperature_2m)}°`;
+      wxS = condShort(wmoCond(lc.weather_code)) + (hrs.length ? ` · ${+hrs[0].t.slice(11, 13)}~${+hrs[hrs.length - 1].t.slice(11, 13) + 1}시 비 가능` : '');
+    } else if (wxDay) {
+      wxV = `${wxDay.high_c}°`;
+      wxS = `${condShort(wxDay.condition)} · 비 ${wxDay.precipitation_chance}%`;
+    }
+    $('#bWxS').textContent = wxS; $('#bWxV').textContent = wxV;
+
+    // 주차(실측·실시간)
+    const lv = d.live;
+    if (lv && lv.capacity) {
+      const pct = Math.round((lv.realtime_parked / lv.capacity) * 100);
+      $('#bParkS').textContent = `${nfmt(lv.realtime_parked)} / ${nfmt(lv.capacity)}면 · ` + (lv.src === 'live' ? `${hmOf(lv.at)} 기준` : `${md(lv.date)} 수집`);
+      const pv = $('#bParkV'); pv.textContent = `${pct}%`;
+      pv.className = 'bv num ' + (pct >= 90 ? 'is-danger' : pct >= 70 ? 'is-busy' : pct >= 50 ? 'is-caution' : 'is-safe');
+    }
+
+    // 가까운 AED (공원 중심 기준 가장 가까운 등록분)
+    const a = state.aed;
+    const near = a && Array.isArray(a.items) ? a.items.filter(it => /한국체육산업개발/.test(it.org) && it.dist_m != null).sort((p, q) => p.dist_m - q.dist_m)[0] : null;
+    $('#bAedS').textContent = near ? near.place.replace(/\s+/g, ' ') : 'AED 위치는 긴급연락에서 확인';
+    $('#bAedV').textContent = near ? `${nfmt(near.dist_m)}m` : '보기 ›';
   }
 
   /* 모바일 '오늘' 화면: 아래 보조 카드 4개를 한 줄 요약으로 보여주고, 누르면 아래에서 시트로 연다.
@@ -1515,6 +1574,7 @@
     $('#aedNote').innerHTML = `국립중앙의료원 AED 정보(공공데이터포털)${asOf} · 공원 중심 1.5km 안(${esc(area)} 등록분) ${nfmt(a.items.length)}대. `
       + '설치 장소는 기관이 등록한 이름 그대로이고, 실제 비치·작동 여부는 현장에서 확인하세요.';
     $('#aedCard').hidden = false;
+    renderBrief();
   }
 
   function renderSources() {
