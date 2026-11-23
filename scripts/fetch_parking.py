@@ -7,8 +7,8 @@
   출력값 parking_sum(주차대수), 결과코드 0000 정상 · 9999 서비스 점검중
 - 키는 코드·저장소에 넣지 않는다. 환경변수 PARKING_API_KEY(GitHub Secrets)로만 받는다.
 - 키가 없으면 아무 것도 쓰지 않고 정상 종료한다. 웹앱은 appdata.json 의 수집 시점 값을 쓴다.
-- 응답 형식(JSON/XML)이 공개 페이지에 적혀 있지 않아, 두 형식 모두에서 parking_sum 을 찾는다.
-  첫 실제 호출 때 응답을 확인하고 필요하면 parse_parking_sum 만 고치면 된다.
+- 실제 응답(2026-11-23 확인): [{"parking_sum":1991}] 형태의 JSON(Content-Type 은 text/html).
+  형식이 바뀌어도 버티도록 JSON·XML·텍스트 모두에서 parking_sum 을 찾는다.
 """
 import json
 import os

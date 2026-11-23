@@ -67,12 +67,13 @@ scripts/fetch_parking.py  실시간 주차현황 받기
 - 현재 강수(`precipitation > 0`)·우설 코드(WMO) 또는 오늘 남은 시간의 강수확률 60% 이상이면 **우천**, 현재 기온 33℃ 이상이면 **폭염**, 기상청 한파주의보 기준(10~4월, 아침 최저기온이 전날보다 10℃ 이상 내려 3℃ 이하 또는 -12℃ 이하가 2일 이상 지속, [기상특보 발표기준](https://www.weather.go.kr/w/forecast/guide/standard.do))을 충족하면 **한파**로 판정해 위험도를 1단계 올리고(우천은 모든 이용자, 폭염·한파는 교통약자 모드), 동선·대기 안내를 바꿉니다.
 - 10분마다 다시 호출해 열어 둔 화면도 최신 상태를 유지합니다.
 
-## 실시간 주차 연동 (코드만 준비, 꺼 둔 상태)
+## 실시간 주차 연동
 
 - 출처: 한국체육산업개발(주) 공공데이터 ‘올림픽공원 실시간 주차현황’([개방목록](https://www.ksponco.or.kr/pubData/64?mid=a10106020000), 동2문·남2문·북2문 구역). 출력값은 `parking_sum`(주차대수) 하나이고, 결과코드 0000 정상 · 9999 서비스 점검중입니다.
-- `scripts/fetch_parking.py`가 Secret `PARKING_API_KEY`로 호출해 `data/parking_live.json`을 만들고, `.github/workflows/parking-live.yml`이 30분마다 실행합니다(지금은 `schedule` 주석 처리).
+- `scripts/fetch_parking.py`가 Secret `PARKING_API_KEY`로 호출해 `data/parking_live.json`을 만들고, `.github/workflows/parking-live.yml`이 30분마다(매시 7분·37분) 실행합니다. 응답 예: `[{"parking_sum": 1991}]`.
 - 화면은 파일이 2시간 안에 갱신됐으면 ‘실시간’으로, 아니면 `appdata.json`의 수집 시점 값을 ‘실측’으로 보여 줍니다. 혼잡 등급 계산에는 쓰지 않습니다.
-- 켜는 법: 인증키(ApiKey) 발급처는 공개 페이지에 없으니 한국체육산업개발 디지털혁신팀(02-2180-3504)에 확인 → Secret `PARKING_API_KEY` 등록 → `schedule` 주석 해제 → Run workflow로 한 번 실행해 응답 형식과 `data/parking_live.json`을 확인합니다.
+- 키: 개방목록 페이지의 호출 URL에 적힌 `apiKey` 값을 저장소 Settings → Secrets and variables → Actions 에 `PARKING_API_KEY`로 등록합니다. 키는 코드·설정 파일·커밋에 넣지 않습니다. Secret이 없으면 작업은 아무 것도 하지 않고 끝납니다.
+- 확인: Actions → ‘실시간 주차현황 갱신’ → Run workflow로 한 번 실행하고 `data/parking_live.json`이 생겼는지 봅니다.
 
 ## 로컬에서 보기
 
