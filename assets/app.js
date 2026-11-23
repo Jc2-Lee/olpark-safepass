@@ -691,6 +691,9 @@
     });
 
     $('#wxLive').innerHTML = liveBadgeHTML();
+    $('#wxCap').textContent = state.wxSel === 'auto'
+      ? '실시간 기상이 자동 반영돼요. 버튼을 누르면 시뮬레이션으로 바꿔 테스트할 수 있어요.'
+      : '시뮬레이션 모드예요 — ‘실시간’을 누르면 실제 관측값으로 돌아갑니다.';
 
     const label = MODE_LABEL[mode] || '맑음';
     const bigT = lc ? `${Number(lc.temperature_2m).toFixed(1)}°` : (day ? `${day.high_c}°` : `${now.temperature_c}°`);
