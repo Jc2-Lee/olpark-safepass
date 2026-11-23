@@ -599,7 +599,7 @@
           { ic: 'route', k: '진입로', v: '동2문 휠체어 진입로로 들어오세요', s: '만남의 광장 방면 · 동2문 → 그래피티의 벽 주차장 → 올림픽공원역 쪽 경사로' },
           { ic: 'park', k: '주차 · 혜택', v: '장애인 주차구역 · 주차요금 <em>50%</em>', s: '장애인 복지카드 제시 · 주차구역 위치는 각 주차장 안내문 확인' },
         ],
-        note: '엘리베이터 정보는 공식 안내에 없어요. 휠체어 지정석은 현장 안내원에게 요청하세요.',
+        note: '공원 안 엘리베이터 정보는 공식 안내에 없어요. 휠체어 지정석은 현장 안내원에게 요청하세요.',
       },
       stroller: {
         label: '유모차 동반', ic: 'stroller',
@@ -621,9 +621,9 @@
     if (care && (p === 'wheel' || p === 'stroller')) {
       const doors = subwayElevDoors();
       if (doors.length) {
-        const txt = doors.map(d => `${(SUBWAY_DIR[d.dir] || {}).train || d.dir + ' 방면'} <em>${esc(d.door)}</em>`).join(' · ');
+        const txt = doors.map(d => `${(SUBWAY_DIR[d.dir] || {}).train || esc(d.dir) + ' 방면'} <em>${esc(d.door)}</em>`).join(' · ');
         const exitNo = ((state.subway.elevators || []).find(e => e.vcntEntrcNo && e.vcntEntrcNo !== '내부') || {}).vcntEntrcNo;
-        care.items = care.items.concat({ ic: 'route', k: '지하철', v: `5호선 엘리베이터 앞 문: ${txt}`, s: `올림픽공원역 승강장 엘리베이터와 가장 가까운 하차 문${exitNo ? ` · 지상 엘리베이터는 ${esc(exitNo)}번 출입구` : ''} · 안전지도 아래 안내 참고` });
+        care.items = care.items.concat({ ic: 'route', k: '지하철', v: `5호선 엘리베이터 앞 문: ${txt}`, s: `올림픽공원역 승강장 엘리베이터와 가장 가까운 하차 문${exitNo ? ` · 5호선 기준 지상 엘리베이터는 ${exitNo}번 출입구` : ''} · 안전지도 아래 안내 참고` });
         if (p === 'wheel') care.note = '휠체어 지정석은 현장 안내원에게 요청하세요. 9호선 승강장 엘리베이터 위치는 데이터에 없어요.';
       }
     }
@@ -1376,7 +1376,7 @@
           ['편의', '장애인 주차구역은 각 주차장 안내문 확인 · 공연장별 휠체어 지정석 운영(현장 안내원)'],
           ['요금', '장애인 복지카드 제시 시 주차요금 50%'],
         ],
-        note: '엘리베이터 정보는 공식 안내에 없어요. 방문 전 안내센터(02-2180-3564~5)에 확인을 권장해요.',
+        note: state.subway ? '5호선 올림픽공원역 엘리베이터 앞 문은 안전지도 아래 지하철 카드를 보세요. 공원 안 시설은 안내센터(02-2180-3564~5)에 확인을 권장해요.' : '엘리베이터 정보는 공식 안내에 없어요. 방문 전 안내센터(02-2180-3564~5)에 확인을 권장해요.',
       },
       stroller: {
         rows: [
@@ -1487,6 +1487,7 @@
       state.subway = s;
       renderSubway();
       renderToday();
+      renderCare();
     } catch (e) { /* 카드 숨김 유지 */ }
   }
 

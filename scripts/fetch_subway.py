@@ -61,8 +61,10 @@ def call(key, path, page):
 def fetch_all(key, path):
     total, items = call(key, path, 1)
     page = 1
-    while len(items) < total and page < 10:
+    while len(items) < total:
         page += 1
+        if page > 10:
+            raise RuntimeError(f'{path} 결과가 너무 많음(totalCount {total}) — 역명 검색이 안 먹은 것 같아 저장하지 않음')
         _, more = call(key, path, page)
         if not more:
             break
@@ -90,8 +92,9 @@ def main():
     t2, elvs = fetch_all(key, 'facility/getFcElvtr')
     print(f'빠른하차 totalCount {t1} → 올림픽공원역 {len(exits)}건 · 필드: {", ".join(sorted(exits[0].keys())) if exits else "-"}')
     print(f'엘리베이터 totalCount {t2} → 올림픽공원역 {len(elvs)}건 · 필드: {", ".join(sorted(elvs[0].keys())) if elvs else "-"}')
-    if not exits and not elvs:
-        raise RuntimeError('올림픽공원역 행이 하나도 없음 — 저장하지 않음')
+    # 한쪽이라도 비면(일시 오류 등) 이전 파일을 지킨다.
+    if not exits or not elvs:
+        raise RuntimeError(f'올림픽공원역 행이 비어 있음(빠른하차 {len(exits)}건·엘리베이터 {len(elvs)}건) — 저장하지 않음')
     exits = sorted((slim(i, EXIT_KEYS) for i in exits),
                    key=lambda x: (x['lineNm'], x['upbdnbSe'], x['drtnInfo'], x['qckgffVhclDoorNo'], x['plfmCmgFac']))
     elvs = sorted((slim(i, ELV_KEYS) for i in elvs), key=lambda x: (x['lineNm'], x['elvtrSn'], x['vcntEntrcNo']))
