@@ -24,8 +24,7 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const pad = n => String(n).padStart(2, '0');
-  const dObj = s => new Date(s + 'T00:00:00+09:00');
-  const wd = s => WD[dObj(s).getDay()];
+  const wd = s => WD[new Date(s + 'T00:00:00Z').getUTCDay()];   // 브라우저 시간대와 무관하게 요일 계산
   const md = s => `${+s.slice(5, 7)}/${+s.slice(8, 10)}`;
   const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
   const fmtMin = m => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
@@ -258,6 +257,105 @@
   }
 
   /* ─────────────────────────────── 오늘 */
+  const PERSONA_LABEL = { general: '일반', wheel: '휠체어', stroller: '유모차', senior: '고령자' };
+  const ICON = {
+    clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    route: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="6" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.4 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    exit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l4-4-4-4M14 12H4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  };
+  /* 버튼 묶음을 다시 그린 뒤 키보드 포커스를 방금 누른 버튼으로 되돌린다. */
+  const refocus = sel => { const el = $(sel); if (el) el.focus({ preventScroll: true }); };
+  const gradeVars = key => `--gc:var(--${key});--gb:var(--${key}-b)`;
+  const setGradeVars = (el, key) => {
+    el.style.setProperty('--gc', `var(--${key})`);
+    el.style.setProperty('--gb', `var(--${key}-b)`);
+  };
+
+  /* 동시 개최 충돌 구간 — 점유율 가중과 같은 규칙(overlapPairs)으로 겹친다고 판정된 공연 쌍에서
+     실제 이동 시간대(입차: 시작 120분 전~시작, 퇴장: 종료~종료 45분 후)가 서로 겹치는 구간만 뽑는다. */
+  const IN_MIN = 120, OUT_MIN = 45;
+  const moveWindows = sh => {
+    const st = toMin(sh.start), en = st + sh.dur;
+    return [[st - IN_MIN, st], [en, en + OUT_MIN]];
+  };
+  function conflictBands(shows) {
+    const bands = [];
+    overlapPairs(shows).forEach(([a, b]) => {
+      moveWindows(a).forEach(wa => moveWindows(b).forEach(wb => {
+        const s0 = Math.max(wa[0], wb[0]), e0 = Math.min(wa[1], wb[1]);
+        if (e0 > s0) bands.push([s0, e0]);
+      }));
+    });
+    bands.sort((p, q) => p[0] - q[0]);
+    const merged = [];
+    bands.forEach(x => {
+      const last = merged[merged.length - 1];
+      if (last && x[0] <= last[1]) last[1] = Math.max(last[1], x[1]);
+      else merged.push(x.slice());
+    });
+    return merged;
+  }
+  const bandTxt = x => `${fmtMin(x[0])}~${fmtMin(x[1])}`;
+
+  function nextBusyDay(fromKey) {
+    const dates = upcomingDates().filter(d => d > fromKey);
+    for (const dk of dates) {
+      const r = riskFor(dk);
+      if (['busy', 'danger'].includes(r.gradeAdj.key)) return { dk, r };
+    }
+    return null;
+  }
+
+  function selectDate(dk) {
+    state.dateKey = dk;
+    renderToday();
+    renderMap();
+    renderDetail();
+    renderCare();
+  }
+
+  function renderCalendar() {
+    const cells = [];
+    for (let i = 0; i < 14; i++) cells.push(shiftDay(TODAY, i));
+    $('#cal').innerHTML = cells.map(dk => {
+      const r = riskFor(dk);
+      const shows = r.occ.shows;
+      const n = new Set(shows.map(s => s.ev.id)).size;
+      const key = r.gradeAdj.key;
+      const w = wd(dk);
+      const cls = ['cal-day', n ? '' : 'is-none', dk === TODAY ? 'is-today' : '', (w === '토' || w === '일') ? 'is-wkend' : ''].join(' ');
+      const pctTxt = n ? `${r.occ.pct}%` : '—';
+      const label = `${md(dk)} ${w}요일${dk === TODAY ? ' 오늘' : ''}, ${n ? `공연 ${n}건, 예상 점유 ${r.occ.pct}%, ${GRADE_TEXT[key]}` : '공연 없음'}${n >= 2 ? ', 동시 개최' : ''}`;
+      return `<button type="button" class="${cls}" data-dk="${dk}" style="${gradeVars(key)}" aria-pressed="${dk === state.dateKey}" aria-label="${esc(label)}">
+        <span class="cal-wd">${w}</span><span class="cal-d">${md(dk)}</span>
+        <span class="cal-n">${n ? `공연 ${n}` : '공연 없음'}</span>
+        <span class="cal-pct">${pctTxt}</span>
+        ${n >= 2 ? '<span class="cal-ov" aria-hidden="true">동시</span>' : ''}
+      </button>`;
+    }).join('');
+    $$('#cal .cal-day').forEach(b => b.addEventListener('click', () => {
+      selectDate(b.dataset.dk);
+      refocus(`#cal [data-dk="${b.dataset.dk}"]`);
+    }));
+    const on = $('#cal [aria-pressed="true"]');
+    if (on && on.scrollIntoView && !state.calScrolled) {
+      const cal = $('#cal');
+      cal.scrollLeft = Math.max(0, on.offsetLeft - cal.offsetLeft - 16);
+      state.calScrolled = true;
+    }
+  }
+
+  function renderWho() {
+    $('#whoSeg').innerHTML = PERSONAS.map(x =>
+      `<button type="button" data-p="${x.k}" aria-pressed="${state.persona === x.k}">${x.label}</button>`).join('');
+    $$('#whoSeg button').forEach(b => b.onclick = () => {
+      state.persona = b.dataset.p;
+      renderToday();
+      renderCare();
+      refocus(`#whoSeg [data-p="${b.dataset.p}"]`);
+    });
+  }
+
   function renderToday() {
     const d = state.data;
     const dateKey = state.dateKey;
@@ -265,107 +363,206 @@
     const shows = risk.occ.shows;
     const main = mainShow(dateKey);
     const wxDay = d.weather.days.find(x => x.date === dateKey);
+    const g = risk.gradeAdj;
+    const eventCount = new Set(shows.map(s => s.ev.id)).size;
 
-    // 날짜 머리글
-    $('#todayDate').textContent = `${+dateKey.slice(5, 7)}월 ${+dateKey.slice(8, 10)}일 ${wd(dateKey)}요일`
-      + (dateKey === TODAY ? ' · 오늘' : '');
+    renderCalendar();
 
-    // 날짜 선택
+    // 전체 공연일 선택(2주 밖 날짜용)
     const sel = $('#daySelect');
     const dates = upcomingDates();
     if (!dates.includes(dateKey)) dates.unshift(dateKey);
     sel.innerHTML = dates.map(dt => {
-      const list = showsOn(dt);
-      const n = new Set(list.map(s => s.ev.id)).size;
+      const n = new Set(showsOn(dt).map(s => s.ev.id)).size;
       const tail = dt === TODAY ? '오늘' : `공연 ${n}건`;
       return `<option value="${dt}"${dt === dateKey ? ' selected' : ''}>${md(dt)} (${wd(dt)}) · ${tail}</option>`;
     }).join('');
 
     // 경보 (동시 개최 + 실시간 기상 위험)
-    const alertRow = $('#alertRow');
     const alerts = [];
-    const eventCount = new Set(shows.map(s => s.ev.id)).size;
     if (eventCount >= 2) {
-      const first = shows[0], last = shows[shows.length - 1];
-      alerts.push(`${md(dateKey)} 공연 ${eventCount}건 동시 개최`
-        + ` (${first.start}~${fmtMin(toMin(last.start) + last.dur)}) — 대중교통을 권장해요`);
+      const first = shows[0];
+      const lastEnd = Math.max(...shows.map(x => toMin(x.start) + x.dur));
+      const seats = shows.reduce((s, x) => s + x.seats, 0);
+      alerts.push(`${md(dateKey)}(${wd(dateKey)}) 공연 ${eventCount}건 동시 개최 · ${first.start}~${fmtMin(lastEnd)} 동안 총 ${nfmt(seats)}석 — 대중교통을 권장해요`);
     }
     const haz = liveHazard();
     if (haz) alerts.push(haz.headline);
+    const alertRow = $('#alertRow');
     alertRow.hidden = !alerts.length;
-    alertRow.classList.toggle('is-multi', alerts.length > 1);
-    alertRow.innerHTML = alerts.length
-      ? `<span class="alert-txt">${alerts.map(t => esc(t)).join('<br>')}</span>`
-      : '';
+    alertRow.innerHTML = alerts.length ? `<ul>${alerts.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '';
 
-    // 실시간 배지·관측 시각
-    const todayLive = $('#todayLive');
-    if (todayLive) todayLive.innerHTML = liveBadgeHTML();
-
-    // 히어로
-    const g = risk.gradeAdj;
-    const gradeEl = $('#heroGrade');
-    gradeEl.textContent = GRADE_TEXT[g.key] || g.label;
-    gradeEl.style.setProperty('--gc', g.color);
-    $('#heroPct').innerHTML = `${risk.occ.pct}<i>%</i>`;
+    // 신호 카드
+    const signal = $('#signal');
+    setGradeVars(signal, g.key);
+    setGradeVars($('.plan'), g.key);
+    $('#lamp').dataset.g = g.key;
+    $('#todayDate').textContent = `${+dateKey.slice(5, 7)}월 ${+dateKey.slice(8, 10)}일 ${wd(dateKey)}요일` + (dateKey === TODAY ? ' · 오늘' : '');
+    $('#todayLive').innerHTML = liveBadgeHTML();
+    $('#heroGrade').textContent = GRADE_TEXT[g.key] || g.label;
+    $('#signalStatus').textContent = `${md(dateKey)} ${GRADE_TEXT[g.key] || g.label}, 예상 주차 점유 ${risk.occ.pct}%`;
+    $('#heroPct').innerHTML = `예상 주차 점유 <b>${risk.occ.pct}%</b>`;
+    const kind = $('#heroKind');
+    kind.textContent = risk.occ.kind === 'official' ? '공식' : '추정';
+    kind.className = 'tag' + (risk.occ.kind === 'official' ? ' t-official' : '');
 
     const evEl = $('#heroEvent');
-    const actEl = $('#heroAct');
     if (!main) {
-      evEl.textContent = '예정된 공연이 없어요';
-      actEl.textContent = risk.adj
-        ? `${MODE_LABEL[risk.mode] || '기상'} 영향으로 주차 혼잡이 조금 올라갈 수 있어요 — 지하주차장을 이용하세요`
-        : '주차장이 여유로울 것으로 예상돼요. 편하게 방문하세요.';
+      const nb = nextBusyDay(dateKey);
+      evEl.innerHTML = (risk.adj
+        ? `공연은 없지만 ${MODE_LABEL[risk.mode]} 영향으로 한 단계 높여 안내해요.`
+        : '예정된 공연이 없어 주차장이 여유로운 날이에요.')
+        + (nb ? `<small>다음 혼잡일: <button type="button" class="link-btn" data-dk="${nb.dk}">${md(nb.dk)}(${wd(nb.dk)}) ${nb.r.occ.pct}% ${esc(GRADE_TEXT[nb.r.gradeAdj.key])} 보기 →</button></small>` : '');
+      const lb = evEl.querySelector('.link-btn');
+      if (lb) lb.onclick = () => selectDate(lb.dataset.dk);
     } else {
-      const extra = eventCount > 1 ? ` · 외 ${eventCount - 1}건` : '';
-      evEl.innerHTML = `<span class="when">${main.start}</span> ${esc(venueOf(main.ev).name)}`
-        + ` · ${esc(main.ev.title)}${extra}`;
-      const arrive = toMin(main.start) - GRADE_X[g.key];
-      const hm = fmtMin((arrive % 1440 + 1440) % 1440);
-      let line;
-      if (g.key === 'danger') line = `지하철 5·9호선 이용을 권장해요 · ${hm}까지 도착하세요`;
-      else if (g.key === 'busy') line = `${hm}까지 도착하면 여유롭게 입장할 수 있어요 · 지하철 5·9호선 권장`;
-      else if (g.key === 'caution') line = `${hm}까지 도착하면 좋아요 · 주차는 여유 있는 편이에요`;
-      else line = '주차가 여유로워요 · 자가용으로 편하게 오세요';
-      if (risk.adj) line += ' · ' + (MODE_LABEL[risk.mode] || '기상') + ' 반영';
-      actEl.textContent = line;
+      const others = eventCount > 1 ? `<small>같은 날 다른 공연 ${eventCount - 1}건 · 총 ${nfmt(risk.occ.totalSeats)}석</small>` : `<small>${esc(venueOf(main.ev).name)} ${nfmt(main.seats)}석</small>`;
+      evEl.innerHTML = `<span class="when">${main.start}</span>${esc(main.ev.title)}${others}`;
     }
 
-    // 핵심 수치 3개
+    renderWho();
+
+    // 이 등급이 나온 이유
+    const why = [];
+    const occ = risk.occ;
+    if (occ.kind === 'official') {
+      why.push(['KSPO 공식 예상 이용률 <span class="tag t-official">공식</span>', `<b>${occ.pct}%</b>`]);
+      why.push(['동시공연 가중 (공식값이 있는 날은 미적용)', '<b class="flat">—</b>']);
+    } else {
+      const rawBase = occ.totalSeats ? Math.round(12 + 74 * (occ.totalSeats / 15000)) : 12;
+      const capped = rawBase >= 95;
+      why.push([shows.length ? `공연 ${eventCount}건 · 총 ${nfmt(occ.totalSeats)}석 규모` : '공연 없음 · 평상시 수요',
+        capped ? '<b>95%</b>' : `<b>${rawBase}%</b>`]);
+      const nominal = overlapBonus(occ.overlaps);
+      why.push([occ.overlaps ? `동시 개최 겹침 ${occ.overlaps}건 (시작·종료 60분 이내)` : '동시 개최 겹침 없음',
+        occ.bonus ? `<b class="up">+${occ.bonus}%p</b>`
+          : (nominal ? `<b class="flat">+${nominal}%p · 상한 95%</b>` : '<b class="flat">+0</b>')]);
+    }
+    const mLabel = MODE_LABEL[risk.mode] || '맑음';
+    const wxSrc = state.wxSel !== 'auto' ? '시뮬레이션' : (dateKey === TODAY && state.wxLive.mode ? '실시간' : (wxDay ? '예보' : '예보 없음'));
+    const weak = state.persona !== 'general';
+    let wxEff;
+    if (risk.mode === 'rain') wxEff = '<b class="up">+1단계</b>';
+    else if (risk.mode === 'heat' || risk.mode === 'cold') wxEff = weak ? '<b class="up">+1단계</b>' : '<b class="flat">교통약자만 +1</b>';
+    else wxEff = '<b class="flat">영향 없음</b>';
+    if (risk.adj && risk.grade.key === 'danger') wxEff = '<b class="flat">최고 단계 유지</b>';
+    why.push([`날씨 ${mLabel} (${wxSrc}) · 동행 ${PERSONA_LABEL[state.persona]}`, wxEff]);
+    $('#whyList').innerHTML = why.map(([k, v]) => `<li><span>${k}</span>${v}</li>`).join('')
+      + `<li class="why-sum"><span>최종 신호</span><b>${esc(GRADE_TEXT[g.key])}</b></li>`;
+
+    renderPlan(risk, main, shows);
+
+    // 지금 확인한 수치
     const live = d.live;
     const realPct = Math.round((live.realtime_parked / live.capacity) * 1000) / 10;
-    const aq = d.weather.air_quality && d.weather.air_quality.pm10 ? d.weather.air_quality.pm10.grade_1h : null;
     const lc = dateKey === TODAY ? liveNow() : null;
     const facts = [
-      {
-        v: `${nfmt(live.realtime_parked)}<small>대</small>`,
-        k: '실시간 주차',
-        s: `${nfmt(live.capacity)}대 중 ${realPct}%`,
-      },
-      {
-        v: `${risk.occ.pct}<small>%</small>`,
-        k: '예상 점유',
-        s: `${risk.occ.kind === 'official' ? '공식 예상값' : '자체 추정'}${risk.occ.bonus ? ` · 동시공연 +${risk.occ.bonus}%p` : ''}`,
-      },
-      lc ? {
-        v: `${Math.round(lc.temperature_2m)}<small>°</small>`,
-        k: '날씨 · 실시간',
-        s: `${condShort(wmoCond(lc.weather_code))} · 습도 ${lc.relative_humidity_2m}%`,
-      } : {
-        v: wxDay ? `${wxDay.high_c}<small>°</small>` : '—',
-        k: '날씨',
-        s: wxDay
-          ? `${condShort(wxDay.condition)}` + (dateKey === TODAY && aq ? ` · 미세먼지 ${aq}` : ` · 비 ${wxDay.precipitation_chance}%`)
-          : '예보 없음',
-      },
+      { k: '주차 현황 <span class="tag t-real">실측</span>', v: `${nfmt(live.realtime_parked)}<small>대</small>`, s: `${nfmt(live.capacity)}면 중 ${realPct}% · ${md(live.date)} 수집` },
+      { k: `예상 점유 <span class="tag${occ.kind === 'official' ? ' t-official' : ''}">${occ.kind === 'official' ? '공식' : '추정'}</span>`, v: `${occ.pct}<small>%</small>`, s: occ.bonus ? `동시공연 +${occ.bonus}%p 포함` : (occ.kind === 'official' ? 'KSPO 게시값' : '좌석 규모 산식') },
+      lc
+        ? { k: '날씨 <span class="tag t-live">실시간</span>', v: `${Math.round(lc.temperature_2m)}<small>℃</small>`, s: `${condShort(wmoCond(lc.weather_code))} · 습도 ${lc.relative_humidity_2m}%` }
+        : { k: '날씨 <span class="tag">예보</span>', v: wxDay ? `${wxDay.high_c}<small>℃</small>` : '—', s: wxDay ? `${condShort(wxDay.condition)} · 비 ${wxDay.precipitation_chance}%` : '예보 없음' },
     ];
-    $('#facts').innerHTML = facts.map(f => `<div class="fact">
-      <span class="fact-v">${f.v}</span>
-      <span class="fact-k">${esc(f.k)}</span>
-      <span class="fact-s">${esc(f.s)}</span>
-    </div>`).join('');
+    $('#facts').innerHTML = facts.map(f => `<div class="fact"><span class="fact-k">${f.k}</span><span class="fact-v">${f.v}</span><span class="fact-s">${esc(f.s)}</span></div>`).join('');
 
+    renderGantt(shows);
     renderChart(risk, main, shows);
+  }
+
+  function renderPlan(risk, main, shows) {
+    const g = risk.gradeAdj;
+    const v = venueForDate(state.dateKey);
+    const lotId = lotIdOf(v.nearest_parking) || 'P5';
+    const cap = lotCapacity(lotId);
+    const walk = (String(v.nearest_parking).match(/도보\s*[0-9~]+분/) || [])[0] || '도보 5분 내외';
+    const gate = (v.gates || [])[0] || '남2문';
+    const p = state.persona;
+    const items = [];
+
+    // 1. 도착
+    if (main) {
+      const before = GRADE_X[g.key];
+      const hm = fmtMin(((toMin(main.start) - before) % 1440 + 1440) % 1440);
+      items.push({ ic: 'clock', k: '도착', v: `<em>${hm}</em>까지 도착하세요`, s: `공연 ${before}분 전 · ${main.start} 시작${risk.adj && risk.grade.key !== 'danger' ? ` · ${MODE_LABEL[risk.mode]} 반영` : ''}` });
+    } else {
+      items.push(risk.adj
+        ? { ic: 'clock', k: '도착', v: `공연은 없지만 ${MODE_LABEL[risk.mode]} 주의`, s: '이동 시간을 넉넉히 잡고 실내 대기 장소를 확인하세요' }
+        : { ic: 'clock', k: '도착', v: '언제 와도 여유로워요', s: '이 날은 예정된 공연이 없어요' });
+    }
+
+    // 2. 이동·주차
+    if (p === 'wheel') {
+      items.push({ ic: 'route', k: '이동 · 휠체어', v: '동2문 휠체어 진입로', s: '그래피티의 벽 주차장 → 올림픽공원역 쪽 경사로 · 복지카드 주차 50%' });
+    } else if (risk.mode === 'rain') {
+      items.push({ ic: 'route', k: '이동 · 우천', v: '지하주차장 먼저 (P2·소마미술관 지하)', s: '실내로 바로 이어져요 · 입차 지연 감안해 20분 일찍' });
+    } else if (p === 'stroller') {
+      items.push({ ic: 'route', k: '이동 · 유모차', v: '지하 연결 주차장 P2 (올림픽홀 지하)', s: '물품보관소는 공연 1시간 전부터 · 유아 놀이방은 없어요' });
+    } else if (main && (g.key === 'danger' || g.key === 'busy')) {
+      items.push({ ic: 'route', k: '이동', v: '지하철 5·9호선 올림픽공원역', s: `3번 출구 → ${v.name} 도보 10분 · 주차장 만차 가능성 높음` });
+    } else {
+      items.push({ ic: 'route', k: p === 'senior' ? '이동 · 고령자' : '주차', v: `${lotId} 주차장${cap ? ` ${nfmt(cap)}면` : ''}`, s: `${v.name}까지 ${walk} · ${gate} 진입${p === 'senior' ? ' · 국가유공자 주차 50%' : ''}` });
+    }
+
+    // 3. 귀가
+    const mainEnd = main ? toMin(main.start) + main.dur : null;
+    const exitBand = main ? conflictBands(shows).find(x => x[0] < mainEnd + OUT_MIN && x[1] > mainEnd - 15) : null;
+    if (exitBand) {
+      items.push({ ic: 'exit', warn: true, k: '귀가 · 충돌 주의', v: `${bandTxt(exitBand)} 출구 혼잡`, s: `종료(${fmtMin(mainEnd)}) 시간이 다른 공연 입·퇴장과 겹쳐요 — 종료 직후 15분은 로비에서 대기 후 이동` });
+    } else if (main) {
+      items.push({ ic: 'exit', k: '귀가', v: `종료(${fmtMin(toMin(main.start) + main.dur)}) 후 15분 로비 대기`, s: '출구가 분산된 뒤 이동하면 안전해요' });
+    } else {
+      items.push({ ic: 'exit', k: '도움이 필요하면', v: '안내센터 02-2180-3564~5', s: '평화의 광장 · 유실물·시설 안내' });
+    }
+
+    $('#planList').innerHTML = items.map(it => `<li${it.warn ? ' class="is-warn"' : ''}>
+      <span class="plan-ic">${ICON[it.ic]}</span>
+      <div><p class="plan-k">${esc(it.k)}</p><p class="plan-v">${it.v}</p><p class="plan-s">${esc(it.s)}</p></div>
+    </li>`).join('');
+  }
+
+  function renderGantt(shows) {
+    const box = $('#gantt');
+    if (!shows.length) {
+      box.innerHTML = '<p class="gantt-empty">이 날은 공연이 없어요. 위 달력에서 <b>동시</b> 표시가 있는 날을 눌러 보세요.</p>';
+      $('#ganttSub').textContent = '공연장별 입차·공연·퇴장이 겹치는 시간을 보여줘요';
+      return;
+    }
+    const IN = IN_MIN, OUT = OUT_MIN;
+    const t0 = Math.floor((Math.min(...shows.map(s => toMin(s.start))) - IN - 30) / 60) * 60;
+    const t1 = Math.ceil((Math.max(...shows.map(s => toMin(s.start) + s.dur)) + OUT + 15) / 60) * 60;
+    const span = t1 - t0;
+    const pct = m => ((Math.max(t0, Math.min(t1, m)) - t0) / span * 100).toFixed(2);
+    const wpct = (a, b) => (pct(b) - pct(a)).toFixed(2);
+    const bands = conflictBands(shows);
+
+    const rows = shows.map(s => {
+      const st = toMin(s.start), en = st + s.dur;
+      const name = venueOf(s.ev).name;
+      return `<div class="g-row">
+        <p class="g-name">${esc(name)}<small>${s.start} · ${nfmt(s.seats)}석</small></p>
+        <div class="g-track" role="img" aria-label="${esc(name)} ${s.start} 시작, 입차 ${fmtMin(st - IN)}부터, 종료 ${fmtMin(en)}, 퇴장 ${fmtMin(en + OUT)}까지">
+          <span class="g-seg in" style="left:${pct(st - IN)}%;width:${wpct(st - IN, st)}%"></span>
+          <span class="g-seg show" style="left:${pct(st)}%;width:${wpct(st, en)}%">${esc(s.ev.title)}</span>
+          <span class="g-seg out" style="left:${pct(en)}%;width:${wpct(en, en + OUT)}%"></span>
+        </div>
+      </div>`;
+    }).join('');
+    const hits = bands.map(b => `<span class="g-hit" style="left:${pct(b[0])}%;width:${wpct(b[0], b[1])}%"><span>충돌</span></span>`).join('');
+    const narrow = box.clientWidth < 560;
+    const step = narrow ? (span > 6 * 60 ? 180 : 120) : (span > 9 * 60 ? 120 : 60);
+    let ax = '';
+    for (let m = t0; m <= t1; m += step) {
+      const edge = m === t0 ? 'transform:none' : (m + step > t1 ? 'transform:translateX(-100%)' : '');
+      ax += `<span style="left:${pct(m)}%;${edge}">${pad(Math.floor(m / 60) % 24)}시</span>`;
+    }
+
+    box.style.setProperty('--cols', span / 60);
+    box.innerHTML = `${bands.length ? '<div class="gantt-top"></div>' : ''}<div class="gantt-rows">${rows}<div class="g-hits" aria-hidden="true">${hits}</div></div>
+      <div class="gantt-axis" aria-hidden="true"><span></span><div class="ax">${ax}</div></div>
+      <p class="gantt-concl">${bands.length
+        ? `<b>${bands.map(bandTxt).join(', ')}</b>에 한 공연의 입·퇴장과 다른 공연의 입·퇴장이 맞물려요. 기존 '주차장 예상 이용률' 화면은 공연 단위라 이 충돌이 보이지 않아요.`
+        : (shows.length > 1 ? '같은 날 공연이 있지만 입·퇴장 시간은 60분 이상 떨어져 있어요.' : '이 날은 공연이 하나라 다른 공연과 동선이 겹치지 않아요.')}</p>`;
+    $('#ganttSub').textContent = bands.length ? `충돌 시간대 ${bands.length}곳 (겹치는 공연 쌍 ${overlapPairs(shows).length}건) · 입차는 공연 2시간 전부터, 퇴장은 종료 후 45분` : '입차는 공연 2시간 전부터, 퇴장은 종료 후 45분으로 표시';
   }
 
   function renderChart(risk, main, shows) {
@@ -374,32 +571,28 @@
     const off = officialFor(state.dateKey);
 
     if (!shows.length) {
-      // 공연이 없는 날은 빈 막대 대신 한 줄 안내만 남기고 카드를 줄인다.
-      $('#chart').innerHTML = '<p class="chart-empty">공연이 없는 날이에요. 시간대별 혼잡 예측은 공연 일정이 있는 날에 표시됩니다.</p>';
-      $('#chartConcl').innerHTML = '주차장이 하루 종일 여유로울 것으로 예상돼요.';
+      $('#chart').innerHTML = '<p class="chart-empty">공연이 없는 날이에요. 시간대별 예측은 공연 일정이 있는 날에 표시돼요.</p>';
+      $('#chartConcl').innerHTML = '';
       return;
     }
 
-    const bars = vals.map(v => `<i class="${v >= peak - 3 ? 'is-peak' : ''}" style="--v:${v}"></i>`).join('');
-    const axisLabels = { 9: '09:00', 12: '12:00', 15: '15:00', 18: '18:00', 21: '21:00' };
-    const axis = slots.map(m => `<span>${axisLabels[m / 60] || ''}</span>`).join('');
+    const bars = vals.map((v, i) => `<i class="g-${gradeOf(v).key}${v >= peak - 3 ? ' is-peak' : ''}" style="--v:${v}" title="${fmtMin(slots[i])} ${v}%"></i>`).join('');
+    const guides = [50, 70, 90].map(v => `<div class="chart-guide" style="bottom:${v}%"><span>${v}</span></div>`).join('');
+    const axisLabels = { 9: '9시', 12: '12시', 15: '15시', 18: '18시', 21: '21시' };
+    const axis = slots.map(m => `<span>${(m % 60 === 0 && axisLabels[m / 60]) || ''}</span>`).join('');
     const ref = off ? `<div class="chart-ref" style="--ref:${Math.max(...off.map(o => o.pct))}"><span>공식 예상 ${Math.max(...off.map(o => o.pct))}%</span></div>` : '';
 
     $('#chart').innerHTML = `<div class="chart-bars" role="img" aria-label="시간대별 예상 주차 점유율 막대 그래프, 최고 ${peak}%">
-      ${bars}${ref}
-    </div><div class="chart-axis">${axis}</div>`;
+      ${guides}${bars}${ref}
+    </div><div class="chart-axis" aria-hidden="true">${axis}</div>`;
 
-    // 한 줄 결론
     const startIdx = vals.findIndex(v => v >= peak - 4);
     let endIdx = startIdx;
     for (let i = startIdx; i < vals.length; i++) if (vals[i] >= peak - 4) endIdx = i;
     const t1 = fmtMin(slots[startIdx]), t2 = fmtMin(slots[endIdx] + 30);
-    const g = risk.gradeAdj;
-    const minBefore = GRADE_X[g.key];
-    const arrive = toMin(main.start) - minBefore;
-    const hm = fmtMin((arrive % 1440 + 1440) % 1440);
-    const concl = `<b>${t1}~${t2}</b>에 가장 붐벼요. 공연 ${minBefore}분 전(${hm})까지 도착하세요.`;
-    $('#chartConcl').innerHTML = concl;
+    const minBefore = GRADE_X[risk.gradeAdj.key];
+    const hm = fmtMin(((toMin(main.start) - minBefore) % 1440 + 1440) % 1440);
+    $('#chartConcl').innerHTML = `<b>${t1}~${t2}</b>에 가장 붐벼요. 공연 ${minBefore}분 전(${hm})까지 도착하세요.`;
   }
 
   /* ─────────────────────────────── 안전지도 */
@@ -617,7 +810,7 @@
         <div><dt class="k">진입</dt><dd class="v">${esc((info.gates || []).join(' · '))}</dd></div>
         <div><dt class="k">대피로</dt><dd class="v">${esc((info.gates || ['남2문'])[0])} 방면</dd></div>
       </dl>
-      <p class="detail-note">${main ? '이 공연장은 오늘 ' + shows.length + '회 공연이 있어요.' : '오늘은 공연이 없어 주변이 한산해요.'} 약도는 실제 축척이 아닙니다.</p>`;
+      <p class="detail-note">${main ? '이 공연장은 이 날 ' + shows.length + '회 공연이 있어요.' : '이 날은 공연이 없어 주변이 한산해요.'} 약도는 실제 축척이 아닙니다.</p>`;
   }
 
   /* ─────────────────────────────── 맞춤·기상 */
@@ -760,6 +953,7 @@
       state.wxSel = b.dataset.wx;
       renderToday();
       renderCare();
+      refocus(`#wxSeg [data-wx="${b.dataset.wx}"]`);
     });
 
     $('#wxLive').innerHTML = liveBadgeHTML();
@@ -887,6 +1081,7 @@
       state.persona = b.dataset.p;
       renderToday();
       renderCare();
+      refocus(`#personaSeg [data-p="${b.dataset.p}"]`);
     });
 
     const v = venueForDate(state.dateKey);
@@ -941,6 +1136,7 @@
     const all = state.data.faq;
     const list = q ? all.filter(f => (f.q + ' ' + f.a).toLowerCase().includes(q)) : all;
 
+    $$('#faqChips button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.q === state.faqQuery.trim())));
     $('#faqMeta').textContent = q
       ? `‘${state.faqQuery.trim()}’ 검색 결과 ${list.length}건`
       : `전체 ${all.length}건 · 질문을 누르면 답이 열려요`;
@@ -981,13 +1177,7 @@
 
   /* ─────────────────────────────── 조작 */
   function wireControls() {
-    $('#daySelect').addEventListener('change', e => {
-      state.dateKey = e.target.value;
-      renderToday();
-      renderMap();
-      renderDetail();
-      renderCare();
-    });
+    $('#daySelect').addEventListener('change', e => { state.calScrolled = false; selectDate(e.target.value); });
 
     const html = document.documentElement;
     $('#btnFont').onclick = e => {
@@ -1004,11 +1194,22 @@
       state.faqQuery = e.target.value;
       renderFaq();
     });
+    const CHIPS = ['휠체어', '주차', '요금', '유모차', '물품보관', '분실'];
+    $('#faqChips').innerHTML = CHIPS.map(c => `<button type="button" data-q="${c}" aria-pressed="false">${c}</button>`).join('');
+    $$('#faqChips button').forEach(b => b.onclick = () => {
+      const on = state.faqQuery.trim() !== b.dataset.q;
+      state.faqQuery = on ? b.dataset.q : '';
+      $('#faqSearch').value = state.faqQuery;
+      renderFaq();
+    });
   }
 
   async function init() {
-    const res = await fetch('data/appdata.json', { cache: 'no-store' });
-    state.data = await res.json();
+    // 미리보기(파일로 열기)용 번들은 window.__APPDATA__ 에 데이터를 넣어 둔다.
+    state.data = window.__APPDATA__ || await (await fetch('data/appdata.json', { cache: 'no-store' })).json();
+    // ?d=YYYY-MM-DD 로 특정 날짜를 바로 열 수 있다(시연·공유용).
+    const qd = new URLSearchParams(location.search).get('d');
+    if (qd && /^\d{4}-\d{2}-\d{2}$/.test(qd)) state.dateKey = qd;
     wireTabs();
     wireControls();
     renderToday();
