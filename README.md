@@ -50,7 +50,7 @@ scripts/fetch_parking.py  실시간 주차현황 받기
 
 날씨는 아래 순서로 씁니다. 화면에는 지금 쓰는 출처가 항상 함께 표시됩니다.
 
-1. **기상청 단기예보** — `data/kma.json`이 있고 6시간 안에 갱신됐으면 사용합니다. 이 파일은 GitHub Actions(`kma-forecast.yml`)가 저장소 Secret `KMA_SERVICE_KEY`로 단기예보(`getVilageFcst`)와 초단기실황(`getUltraSrtNcst`)을 받아 만듭니다. 올림픽공원 격자는 nx 62, ny 126입니다(`scripts/fetch_kma.py`의 격자 변환식으로 계산). 인증키는 화면 코드에 들어가지 않습니다.
+1. **기상청 단기예보** — `data/kma.json`이 있고 6시간 안에 갱신됐으면 사용합니다. 이 파일은 GitHub Actions(`kma-forecast.yml`)가 저장소 Secret `PUBLIC_DATA_KEY`로 단기예보(`getVilageFcst`)와 초단기실황(`getUltraSrtNcst`)을 받아 만듭니다. 올림픽공원 격자는 nx 62, ny 126입니다(`scripts/fetch_kma.py`의 격자 변환식으로 계산). 인증키는 화면 코드에 들어가지 않습니다.
 2. **Open-Meteo** — 기상청 파일이 없으면 `https://api.open-meteo.com/v1/forecast?latitude=37.5206&longitude=127.1213…`을 `fetch()`로 호출합니다(키 불필요).
 3. **예보 스냅샷** — 둘 다 안 되면 `data/appdata.json`의 예보로 그대로 동작합니다.
 
@@ -60,7 +60,7 @@ scripts/fetch_parking.py  실시간 주차현황 받기
 
 1. [공공데이터포털](https://www.data.go.kr/data/15084084/openapi.do)에 로그인해 ‘기상청_단기예보 조회서비스’ 활용신청을 합니다.
 2. 마이페이지에서 일반 인증키(Decoding)를 복사합니다.
-3. GitHub 저장소 Settings → Secrets and variables → Actions → New repository secret: 이름 `KMA_SERVICE_KEY`, 값에 키를 붙여 넣습니다.
+3. GitHub 저장소 Settings → Secrets and variables → Actions → New repository secret: 이름 `PUBLIC_DATA_KEY`, 값에 키를 붙여 넣습니다. 공공데이터포털 키는 계정에 하나라, 이 Secret 하나로 활용신청한 API(기상청·AED)를 모두 호출합니다.
 4. `.github/workflows/kma-forecast.yml`이 단기예보 발표 20분 뒤(하루 8번) 자동 실행됩니다.
 5. Actions 탭 → ‘기상청 단기예보 갱신’ → Run workflow로 한 번 실행해 `data/kma.json`이 생기는지 확인합니다.
 
@@ -74,6 +74,13 @@ scripts/fetch_parking.py  실시간 주차현황 받기
 - 화면은 파일이 2시간 안에 갱신됐으면 ‘실시간’으로, 아니면 `appdata.json`의 수집 시점 값을 ‘실측’으로 보여 줍니다. 혼잡 등급 계산에는 쓰지 않습니다.
 - 키: 개방목록 페이지의 호출 URL에 적힌 `apiKey` 값을 저장소 Settings → Secrets and variables → Actions 에 `PARKING_API_KEY`로 등록합니다. 키는 코드·설정 파일·커밋에 넣지 않습니다. Secret이 없으면 작업은 아무 것도 하지 않고 끝납니다.
 - 확인: Actions → ‘실시간 주차현황 갱신’ → Run workflow로 한 번 실행하고 `data/parking_live.json`이 생겼는지 봅니다.
+
+## 자동심장충격기(AED) 위치
+
+- 출처: 국립중앙의료원 ‘전국 자동심장충격기(AED) 정보 조회 서비스’([공공데이터포털 15000652](https://www.data.go.kr/data/15000652/openapi.do)).
+- `scripts/fetch_aed.py`가 Secret `PUBLIC_DATA_KEY`로 송파구 전체를 받아 공원 중심 1.5km 안만 `data/aed.json`에 저장하고, `.github/workflows/aed.yml`이 매주 월요일 03:10(KST)에 실행합니다. 호출이 실패하면 파일을 건드리지 않아 이전 목록이 남습니다.
+- 화면: 긴급연락 탭의 ‘가까운 자동심장충격기’ 카드. 공연장을 고르면 설치 장소 이름에 그 공연장이 들어간 AED를 먼저, 공원 광장 경비초소의 AED를 다음에 보여 줍니다. 좌표는 등록 주소 기준이라 여러 대가 한 점에 겹치는 경우가 있어 거리순 정렬에는 쓰지 않습니다.
+- 확인: Actions → ‘AED 위치 갱신’ → Run workflow.
 
 ## 로컬에서 보기
 

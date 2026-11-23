@@ -3,9 +3,9 @@
 
 - 출처: 국립중앙의료원_전국 자동심장충격기(AED) 정보 조회 서비스(공공데이터포털 15000652)
   https://apis.data.go.kr/B552657/AEDInfoInqireService  · 시도(Q0)·시군구(Q1)별 관리정보 조회
-- 인증키는 코드·저장소에 넣지 않는다. 환경변수 AED_SERVICE_KEY 로 받고, 없으면 KMA_SERVICE_KEY 를 쓴다
-  (공공데이터포털 인증키는 계정 하나에 하나라 같은 키를 쓸 수 있다. 단, 이 API '활용신청'은 따로 해야 한다).
-- 키가 없으면 아무 것도 쓰지 않고 정상 종료한다.
+- 인증키는 코드·저장소에 넣지 않는다. 환경변수 PUBLIC_DATA_KEY(공공데이터포털 공용 키)로만 받는다
+  (계정 키 하나로 활용신청한 API 를 모두 쓴다. 단, 이 API '활용신청'은 따로 해 둬야 한다).
+- 키가 없거나 호출이 실패하면 아무 것도 쓰지 않는다 — 이전 data/aed.json 이 그대로 남는다.
 - 송파구 전체를 받아 공원 중심에서 RADIUS_M 안의 것만 남긴다. 응답 필드 이름이 바뀌어도 버티도록
   위도·경도·기관명 등은 이름 후보 여러 개로 찾는다. 표준 라이브러리만 쓴다.
 """
@@ -84,9 +84,9 @@ def parse(body):
 
 
 def main():
-    key = (os.environ.get('AED_SERVICE_KEY') or os.environ.get('KMA_SERVICE_KEY') or '').strip()
+    key = os.environ.get('PUBLIC_DATA_KEY', '').strip()
     if not key:
-        print('AED_SERVICE_KEY·KMA_SERVICE_KEY 가 없어 건너뜀')
+        print('PUBLIC_DATA_KEY 가 없어 건너뜀')
         return 0
     if os.environ.get('GITHUB_ACTIONS'):
         print(f'::add-mask::{key}')
