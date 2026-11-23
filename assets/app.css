@@ -616,6 +616,17 @@ a { color: var(--accent); }
 .emg-how ol { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 12px; padding-left: 20px; list-style: decimal; font-size: .93rem; }
 .emg-how h2, .tel-card h2 { font-size: 1.1rem; }
 #view-emergency > .fine { margin-top: 14px; }
+.subway-card { margin-top: 16px; }
+.subway-card h2 { font-size: 1.1rem; }
+.sub-lead { margin: 6px 0 12px; font-size: .93rem; }
+.sub-dirs { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.sub-dir { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; padding: 12px 14px; border-radius: 14px; background: var(--paper); }
+.sub-k { font-weight: 800; font-size: .93rem; display: flex; flex-direction: column; }
+.sub-k small { font-weight: 600; color: var(--muted); font-size: .76rem; }
+.sub-door { grid-row: 1 / span 2; grid-column: 2; font-size: 1.9rem; font-weight: 900; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--navy); }
+.sub-s { font-size: .82rem; color: var(--ink-2); }
+.sub-path { margin: 12px 0 0; padding-left: 20px; list-style: decimal; display: flex; flex-direction: column; gap: 4px; font-size: .92rem; }
+.subway-card > .fine { margin-top: 12px; }
 .aed-card { grid-column: 1 / -1; }
 .aed-card h2 { font-size: 1.1rem; }
 .aed-lead { margin: 6px 0 12px; font-size: .93rem; }

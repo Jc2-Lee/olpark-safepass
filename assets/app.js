@@ -599,7 +599,7 @@
           { ic: 'route', k: '진입로', v: '동2문 휠체어 진입로로 들어오세요', s: '만남의 광장 방면 · 동2문 → 그래피티의 벽 주차장 → 올림픽공원역 쪽 경사로' },
           { ic: 'park', k: '주차 · 혜택', v: '장애인 주차구역 · 주차요금 <em>50%</em>', s: '장애인 복지카드 제시 · 주차구역 위치는 각 주차장 안내문 확인' },
         ],
-        note: '엘리베이터 정보는 공식 안내에 없어요. 휠체어 지정석은 현장 안내원에게 요청하세요.',
+        note: '공원 안 엘리베이터 정보는 공식 안내에 없어요. 휠체어 지정석은 현장 안내원에게 요청하세요.',
       },
       stroller: {
         label: '유모차 동반', ic: 'stroller',
@@ -618,6 +618,15 @@
         note: '오래 걷기 힘들면 공연장 로비·카페에서 대기하세요.',
       },
     }[p];
+    if (care && (p === 'wheel' || p === 'stroller')) {
+      const doors = subwayElevDoors();
+      if (doors.length) {
+        const txt = doors.map(d => `${(SUBWAY_DIR[d.dir] || {}).train || esc(d.dir) + ' 방면'} <em>${esc(d.door)}</em>`).join(' · ');
+        const exitNo = ((state.subway.elevators || []).find(e => e.vcntEntrcNo && e.vcntEntrcNo !== '내부') || {}).vcntEntrcNo;
+        care.items = care.items.concat({ ic: 'route', k: '지하철', v: `5호선 엘리베이터 앞 문: ${txt}`, s: `올림픽공원역 승강장 엘리베이터와 가장 가까운 하차 문${exitNo ? ` · 5호선 기준 지상 엘리베이터는 ${exitNo}번 출입구` : ''} · 안전지도 아래 안내 참고` });
+        if (p === 'wheel') care.note = '휠체어 지정석은 현장 안내원에게 요청하세요. 9호선 승강장 엘리베이터 위치는 데이터에 없어요.';
+      }
+    }
     if (care) {
       const busyDay = main && (g.key === 'danger' || g.key === 'busy');
       care.items.forEach(it => {
@@ -1367,7 +1376,7 @@
           ['편의', '장애인 주차구역은 각 주차장 안내문 확인 · 공연장별 휠체어 지정석 운영(현장 안내원)'],
           ['요금', '장애인 복지카드 제시 시 주차요금 50%'],
         ],
-        note: '엘리베이터 정보는 공식 안내에 없어요. 방문 전 안내센터(02-2180-3564~5)에 확인을 권장해요.',
+        note: state.subway ? '5호선 올림픽공원역 엘리베이터 앞 문은 안전지도 아래 지하철 카드를 보세요. 공원 안 시설은 안내센터(02-2180-3564~5)에 확인을 권장해요.' : '엘리베이터 정보는 공식 안내에 없어요. 방문 전 안내센터(02-2180-3564~5)에 확인을 권장해요.',
       },
       stroller: {
         rows: [
@@ -1460,6 +1469,65 @@
         <span class="tel-n">${esc(c.name)}<small>${esc(c.note)}</small></span>
         <a href="tel:${c.tel.split('~')[0].replace(/\D/g, '')}">${esc(c.tel)}</a>
       </li>`).join('');
+  }
+
+  /* 지하철: GitHub Actions(scripts/fetch_subway.py)가 매주 받아 둔 data/subway.json.
+     서울교통공사 빠른하차정보에서 '엘리베이터'로 이어지는 하차 문만 골라 방면별로 보여 준다. */
+  const SUBWAY_DIR = {
+    '방이': { from: '광화문·강동 쪽에서 올 때', train: '마천행', back: '마천 쪽으로 갈 때' },
+    '둔촌동': { from: '마천·오금 쪽에서 올 때', train: '방화행', back: '광화문·강동 쪽으로 갈 때' },
+  };
+  async function loadSubway() {
+    if (location.protocol === 'file:') return;
+    try {
+      const res = await fetch('data/subway.json', { cache: 'no-store' });
+      if (!res.ok) return;
+      const s = await res.json();
+      if (!Array.isArray(s.exits) || !Array.isArray(s.elevators)) return;
+      state.subway = s;
+      renderSubway();
+      renderToday();
+      renderCare();
+    } catch (e) { /* 카드 숨김 유지 */ }
+  }
+
+  // 방면별 엘리베이터 하차 문: [{ dir, door, line }]
+  function subwayElevDoors() {
+    const s = state.subway;
+    if (!s) return [];
+    const seen = new Set();
+    return s.exits
+      .filter(x => /엘리베이터/.test(x.plfmCmgFac) && x.qckgffVhclDoorNo)
+      .map(x => ({ dir: x.drtnInfo, door: x.qckgffVhclDoorNo, line: x.lineNm }))
+      .filter(x => { const k = x.line + x.dir + x.door; if (seen.has(k)) return false; seen.add(k); return true; });
+  }
+
+  function renderSubway() {
+    const s = state.subway;
+    const doors = subwayElevDoors();
+    if (!s || !doors.length) return;
+    $('#subwayDirs').innerHTML = doors.map(d => {
+      const m = SUBWAY_DIR[d.dir] || {};
+      return `<div class="sub-dir">
+        <span class="sub-k">${esc(m.from || `${d.dir} 방면 열차`)}${m.train ? ` <small>${esc(m.train)} · ${esc(d.dir)} 방면</small>` : ''}</span>
+        <b class="sub-door">${esc(d.door)}</b>
+        <span class="sub-s">${esc(d.door.split('-')[0])}번째 칸 ${esc(d.door.split('-')[1] || '')}번 문에서 내리기${m.back ? ` · ${esc(m.back)}도 이 문에서 타면 돼요` : ''}</span>
+      </div>`;
+    }).join('');
+    const fl = (u, f) => `${u === '지상' ? '지상 ' : ''}${f}${u === '지상' && /^\d+$/.test(f) ? '층' : ''}`;
+    const plat = s.elevators.find(e => e.vcntEntrcNo === '내부');
+    const out = s.elevators.filter(e => e.vcntEntrcNo && e.vcntEntrcNo !== '내부');
+    const steps = [];
+    if (plat) steps.push(`승강장(${esc(fl(plat.endFlrGrndUdgdSe, plat.endFlr))}) 엘리베이터 → 대합실(${esc(fl(plat.bgngFlrGrndUdgdSe, plat.bgngFlr))})`);
+    out.forEach(e => steps.push(`대합실 → <b>${esc(e.vcntEntrcNo)}번 출입구</b> 엘리베이터로 ${esc(fl(e.endFlrGrndUdgdSe, e.endFlr))}`));
+    $('#subwayPath').innerHTML = steps.map(t => `<li>${t}</li>`).join('');
+    const ymd = d => (d && d.length === 8) ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}` : '';
+    const exitAsOf = ymd((s.exits[0] || {}).crtrYmd);
+    const elvAsOf = ymd((s.elevators[0] || {}).crtrYmd);
+    $('#subwayNote').innerHTML = `서울교통공사 빠른하차정보${exitAsOf ? `(${esc(exitAsOf)} 기준)` : ''}·편의시설위치정보${elvAsOf ? `(${esc(elvAsOf)} 기준)` : ''}, 공공데이터포털. `
+      + `이 데이터에서 지상으로 올라가는 엘리베이터는 ${out.length ? out.map(e => `${esc(e.vcntEntrcNo)}번`).join('·') + ' 출입구' : '확인되지 않았'}${out.length ? '에 있어요' : '어요'}. `
+      + '9호선 승강장은 이 데이터에 없어요. 엘리베이터 점검 여부는 역 고객안전실에 확인하세요.';
+    $('#subwayCard').hidden = false;
   }
 
   /* AED: GitHub Actions(scripts/fetch_aed.py)가 매주 받아 둔 data/aed.json.
@@ -1599,6 +1667,7 @@
     loadLiveWeather();   // 실시간 기상 — 실패해도 스냅샷 예보로 계속 동작
     loadParkingLive();   // 실시간 주차 — data/parking_live.json 이 없으면 수집 시점 값 유지
     loadAed();           // AED 위치 — data/aed.json 이 없으면 카드 숨김
+    loadSubway();        // 지하철 엘리베이터 — data/subway.json 이 없으면 카드 숨김
     setInterval(() => { if (!document.hidden) loadLiveWeather(); }, 10 * 60 * 1000);
   }
 
