@@ -654,6 +654,11 @@ a { color: var(--accent); }
   .emg-call b { font-size: 2rem; }
   .doc-card { line-height: 1.65; }
   .faq-group > summary { padding: 16px; font-size: 1rem; }
+  /* FAQ 주제 버튼: 모바일은 같은 너비·같은 높이 2열 격자(전체 포함 8개 = 4줄) */
+  #faqCats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 8px; }
+  #faqCats button { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 44px; padding: 8px 12px; border-radius: 12px; text-align: left; line-height: 1.25; }
+  #faqCats button span { min-width: 0; overflow-wrap: anywhere; }
+  #faqCats button small { flex-shrink: 0; margin-left: 0; }
   .tabbar .tab-emg { color: #FF9C90; }
 }
 @media (max-width: 374px) {
@@ -669,3 +674,33 @@ a { color: var(--accent); }
 @media (max-width: 760px) {
   #main.wrap { padding-bottom: 8px; }
 }
+
+/* 모바일 '오늘' 화면: 보조 카드는 한 줄 요약 → 누르면 바텀시트 (PC에서는 요약 줄 숨김, 카드 그대로) */
+.sum-list, .sheet-x { display: none; }
+.sheet-bg[hidden] { display: none; }
+@media (max-width: 760px) {
+  .today-grid { grid-template-areas: "sig" "plan"; }
+  .sum-list { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+  .sum-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; text-align: left; background: var(--card); border: 0; border-radius: var(--r-md); padding: 12px 14px; box-shadow: var(--shadow); font: inherit; color: var(--ink); cursor: pointer; }
+  .sum-ic { width: 38px; height: 38px; border-radius: var(--r-sm); background: var(--paper); display: grid; place-items: center; flex-shrink: 0; color: var(--ink-2); }
+  .sum-ic svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .sum-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+  .sum-t b { font-size: .95rem; font-weight: 800; }
+  .sum-t span { font-size: .84rem; color: var(--muted); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sum-row.hot .sum-t span { color: var(--danger); }
+  .sum-row.hot .sum-ic { background: var(--danger-s); color: var(--danger); }
+  .sum-chev { color: var(--muted); font-size: 1.4rem; line-height: 1; }
+  .sheetable:not(.is-sheet) { display: none; }
+  .sheetable.is-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 81; margin: 0; max-height: 86vh; max-height: 86dvh; overflow: auto; overscroll-behavior: contain; border-radius: 22px 22px 0 0; padding-top: 30px; padding-bottom: calc(20px + env(safe-area-inset-bottom)); box-shadow: 0 -8px 30px rgba(14, 26, 43, .25); }
+  .sheetable.is-sheet::before { content: ''; position: absolute; top: 10px; left: 50%; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: #C9CED6; }
+  .why-card.is-sheet { padding-top: 34px; }
+  .is-sheet > .sheet-x { display: grid; place-items: center; position: sticky; top: -18px; float: right; margin: -18px -6px 0 8px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--paper); color: var(--ink); font-size: 1.6rem; line-height: 1; z-index: 2; cursor: pointer; }
+  .why-card.is-sheet > .sheet-x { background: rgba(255, 255, 255, .14); color: var(--on-navy); margin-right: 10px; }
+  .sheet-bg { position: fixed; inset: 0; z-index: 80; background: rgba(14, 26, 43, .5); }
+  html.sheet-open, html.sheet-open body { overflow: hidden; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sheetable.is-sheet { animation: sheet-up .22s ease-out; }
+}
+@keyframes sheet-up { from { translate: 0 40px; opacity: .6; } to { translate: 0 0; opacity: 1; } }
+:root[data-contrast="high"] .sum-row { border: 2px solid #000; }

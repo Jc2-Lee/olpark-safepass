@@ -231,6 +231,7 @@
   /* ─────────────────────────────── 탭 */
   function setTab(tab, opts = {}) {
     if (!TABS.includes(tab)) tab = 'today';
+    closeSheet(false);
     state.tab = tab;
     TABS.forEach(k => {
       const v = document.getElementById('view-' + k);
@@ -470,7 +471,8 @@
         occ.bonus ? `<b class="up">+${occ.bonus}%p</b>`
           : (nominal ? `<b class="flat">+${nominal}%p · 상한 95%</b>` : '<b class="flat">+0</b>')]);
     }
-    const mLabel = MODE_LABEL[risk.mode] || '맑음';
+    // '맑음'은 하늘 상태가 아니라 '특이 기상 없음' 조건이라, 날씨 카드(흐림 등)와 헷갈리지 않게 따로 적는다.
+    const mLabel = risk.mode === 'clear' || !MODE_LABEL[risk.mode] ? '특이 기상 없음' : `날씨 ${MODE_LABEL[risk.mode]}`;
     const wxSrc = state.wxSel !== 'auto' ? '시뮬레이션' : (dateKey === TODAY && state.wxLive.mode ? '실시간' : (wxDay ? '예보' : '예보 없음'));
     const weak = state.persona !== 'general';
     let wxEff;
@@ -478,7 +480,7 @@
     else if (risk.mode === 'heat' || risk.mode === 'cold') wxEff = weak ? '<b class="up">+1단계</b>' : '<b class="flat">교통약자만 +1</b>';
     else wxEff = '<b class="flat">영향 없음</b>';
     if (risk.adj && risk.grade.key === 'danger') wxEff = '<b class="flat">최고 단계 유지</b>';
-    why.push([`날씨 ${mLabel} (${wxSrc}) · 동행 ${PERSONA_LABEL[state.persona]}`, wxEff]);
+    why.push([`${mLabel} (${wxSrc}) · 동행 ${PERSONA_LABEL[state.persona]}`, wxEff]);
     $('#whyList').innerHTML = why.map(([k, v]) => `<li><span>${k}</span>${v}</li>`).join('')
       + `<li class="why-sum"><span>최종 신호</span><b>${esc(GRADE_TEXT[g.key])}</b></li>`;
 
@@ -501,7 +503,61 @@
 
     renderGantt(shows);
     renderChart(risk, main, shows);
+    renderSums();
   }
+
+  /* 모바일 '오늘' 화면: 아래 보조 카드 4개를 한 줄 요약으로 보여주고, 누르면 아래에서 시트로 연다.
+     PC(넓은 화면)에서는 요약 줄이 숨겨지고 카드가 그대로 보인다(CSS 미디어 쿼리). */
+  function renderSums() {
+    if (!$('#sumList')) return;
+    const t = sel => ($(sel) ? $(sel).textContent.replace(/\s+/g, ' ').trim() : '');
+    const nowEl = $('#wxNow');
+    const sky = nowEl && nowEl.firstChild && nowEl.firstChild.nodeType === 3 ? nowEl.firstChild.textContent.trim() : '';
+    const g1 = t('#wxGuide li');
+    $('#sumWx').textContent = [sky, g1].filter(Boolean).join(' · ') || '날씨와 비·더위 대비 동선';
+    const gs = t('#ganttSub');
+    const hot = /^충돌/.test(gs);
+    $('#sumGantt').textContent = hot ? gs.split(' · ')[0] : ($('#gantt .gantt-empty') ? '이 날은 공연이 없어요' : '입·출차가 겹치는 시간 없음');
+    $('#sumGantt').closest('.sum-row').classList.toggle('hot', hot);
+    $('#sumChart').textContent = t('#chartConcl').split('. ')[0].replace(/\.$/, '') || '이 날은 공연이 없어요';
+    const fin = t('#whyList .why-sum b');
+    const first = $('#whyList li span') ? $('#whyList li span').textContent.trim() : '';
+    $('#sumWhy').textContent = [fin && `최종 ${fin}`, first].filter(Boolean).join(' · ');
+  }
+
+  let sheetEl = null, sheetFrom = null;
+  function openSheet(id, from) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    closeSheet(false);
+    sheetEl = el; sheetFrom = from || document.activeElement;
+    let x = el.querySelector(':scope > .sheet-x');
+    if (!x) {
+      x = document.createElement('button');
+      x.type = 'button'; x.className = 'sheet-x'; x.setAttribute('aria-label', '닫기'); x.textContent = '×';
+      x.onclick = () => closeSheet();
+      el.prepend(x);
+    }
+    el.classList.add('is-sheet');
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.scrollTop = 0;
+    $('#sheetBg').hidden = false;
+    document.documentElement.classList.add('sheet-open');
+    x.focus();
+  }
+  function closeSheet(restore = true) {
+    if (!sheetEl) return;
+    sheetEl.classList.remove('is-sheet');
+    sheetEl.removeAttribute('role');
+    sheetEl.removeAttribute('aria-modal');
+    $('#sheetBg').hidden = true;
+    document.documentElement.classList.remove('sheet-open');
+    const from = sheetFrom;
+    sheetEl = null; sheetFrom = null;
+    if (restore && from && from.isConnected) from.focus();
+  }
+  const sumVisible = () => !!$('#sumList') && getComputedStyle($('#sumList')).display !== 'none';
 
   function renderPlan(risk, main, shows) {
     const g = risk.gradeAdj;
@@ -1165,6 +1221,7 @@
       + `${rainP != null ? ` · 강수확률 ${lc ? '최대 ' : ''}${rainP}%` : ''}</span>`
       + `<span class="wc-src">${sim ? '시연 조건 · 실제 날씨 아님' : lc ? (live.src === 'kma' ? '기상청 단기예보' : 'Open-Meteo 실시간') : '예보 스냅샷'}</span>`;
     $('#wxChip').dataset.mode = mode;
+    queueMicrotask(renderSums);
     $('#wxNow').innerHTML = `${esc(skyTxt)} ${bigT}${esc(tail)}`
       + `<span>${lc ? '실시간 관측' : '예보 스냅샷'}`
       + (day
@@ -1351,8 +1408,8 @@
     const groups = faqGroups();
     const total = state.data.faq.length;
 
-    $('#faqCats').innerHTML = [{ k: 'all', label: '전체' }].concat(groups).map(g =>
-      `<button type="button" data-cat="${g.k}" aria-pressed="${cat === g.k}">${esc(g.label)}${g.items ? ` <small>${g.items.length}</small>` : ''}</button>`).join('');
+    $('#faqCats').innerHTML = [{ k: 'all', label: '전체', items: state.data.faq }].concat(groups).map(g =>
+      `<button type="button" data-cat="${g.k}" aria-pressed="${cat === g.k}"><span>${esc(g.label)}</span>${g.items ? ` <small>${g.items.length}</small>` : ''}</button>`).join('');
     $$('#faqCats button').forEach(b => b.onclick = () => {
       state.faqCat = b.dataset.cat;
       renderFaq();
@@ -1432,8 +1489,23 @@
       state.faqQuery = e.target.value;
       renderFaq();
     });
+    $$('#sumList [data-sheet]').forEach(b => b.addEventListener('click', () => openSheet(b.dataset.sheet, b)));
+    $('#sheetBg').addEventListener('click', () => closeSheet());
+    document.addEventListener('keydown', e => {
+      if (!sheetEl) return;
+      if (e.key === 'Escape') { e.preventDefault(); closeSheet(); return; }
+      if (e.key !== 'Tab') return;
+      const f = [...sheetEl.querySelectorAll('a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter(n => !n.disabled && n.offsetParent !== null);
+      if (!f.length) return;
+      const a = f[0], z = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); }
+      else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+    });
+    // 화면이 넓어져 요약 줄이 사라지면 열린 시트를 닫는다.
+    addEventListener('resize', () => { if (sheetEl && !sumVisible()) closeSheet(false); });
     $('#wxChip').addEventListener('click', e => {
       e.preventDefault();
+      if (sumVisible()) { openSheet('wxCard', e.currentTarget); return; }
       $('#wxCard').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
     });
   }
