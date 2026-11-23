@@ -5,12 +5,12 @@
   "ny": 126
  },
  "fcst_base": "2026-11-23T14:00",
- "ncst_base": "2026-11-23T13:00",
- "fetched_at": "2026-11-23T14:38:34+09:00",
+ "ncst_base": "2026-11-23T14:00",
+ "fetched_at": "2026-11-23T14:57:22+09:00",
  "now": {
-  "time": "2026-11-23T13:00",
-  "temperature_2m": 8.9,
-  "relative_humidity_2m": 70,
+  "time": "2026-11-23T14:00",
+  "temperature_2m": 9.8,
+  "relative_humidity_2m": 76,
   "precipitation": 0.0,
   "wind_speed_10m": 4.3,
   "pty": 0,
