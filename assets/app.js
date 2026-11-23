@@ -1,10 +1,12 @@
 /* 올팍 세이프패스 — app.js
-   정적 웹앱: data/appdata.json 만 읽어 동작하며 서버·외부 API 호출이 없다.
+   정적 웹앱: data/appdata.json(공단 스냅샷)을 기본 데이터로 읽고,
+   실시간 기상은 Open-Meteo Forecast API(키 불필요)를 fetch()로 직접 호출한다.
    화면은 4개 탭(오늘 · 안전지도 · 맞춤·기상 · 자주 묻는 질문)으로 나뉜다. */
 (() => {
   'use strict';
 
-  const TODAY = '2026-11-22';
+  /* '오늘'은 접속 시각(KST) 기준. 스냅샷 데이터는 appdata.json 이 갖는다. */
+  const TODAY = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
   const WD = ['일', '월', '화', '수', '목', '금', '토'];
   const TABS = ['today', 'map', 'care', 'faq'];
 
@@ -12,7 +14,8 @@
     data: null,
     tab: 'today',
     dateKey: TODAY,
-    wx: null,
+    wxSel: 'auto',          // 'auto' = 실시간 자동, 그 외 = 시뮬레이션 모드
+    wxLive: { status: 'loading', cur: null, hours: [], mode: null, at: null },
     persona: 'general',
     mapSel: { kind: 'venue', id: 'dome' },
     faqQuery: '',
@@ -40,6 +43,32 @@
     'Cloudy': '흐림', 'Rain': '비', 'Drizzle': '이슬비', 'Snow': '눈', 'Showers': '소나기',
   };
   const condShort = c => COND_SHORT[c] || cond(c);
+
+  /* ── 실시간 기상(Open-Meteo) — API 키 없이 좌표만으로 호출한다 ── */
+  const OPEN_METEO_URL = 'https://api.open-meteo.com/v1/forecast'
+    + '?latitude=37.5206&longitude=127.1213'
+    + '&current=temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m'
+    + '&hourly=temperature_2m,precipitation_probability,precipitation,weather_code'
+    + '&timezone=Asia%2FSeoul&forecast_days=2';
+
+  /* WMO 날씨 코드 → 기존 화면의 기상 상태 이름 */
+  const WMO = {
+    0: 'Clear', 1: 'Mostly Clear', 2: 'Partly Cloudy', 3: 'Cloudy', 45: 'Fog', 48: 'Fog',
+    51: 'Drizzle', 53: 'Drizzle', 55: 'Drizzle', 56: 'Drizzle', 57: 'Drizzle',
+    61: 'Rain', 63: 'Rain', 65: 'Rain', 66: 'Rain', 67: 'Rain',
+    71: 'Snow', 73: 'Snow', 75: 'Snow', 77: 'Snow',
+    80: 'Showers', 81: 'Showers', 82: 'Showers', 85: 'Snow', 86: 'Snow',
+    95: 'Thunderstorm', 96: 'Thunderstorm', 99: 'Thunderstorm',
+  };
+  const RAIN_CODES = new Set([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99]);
+  const wmoCond = c => WMO[c] || 'Cloudy';
+  const hmOf = iso => (iso && iso.length >= 16
+    ? `${+iso.slice(5, 7)}/${+iso.slice(8, 10)} ${iso.slice(11, 16)}` : '—');
+  const hourOf = iso => `${+iso.slice(11, 13)}시`;
+
+  const MODE_LABEL = { clear: '맑음', rain: '우천', heat: '폭염', cold: '한파' };
+
+  const liveNow = () => (state.wxLive.status === 'live' ? state.wxLive.cur : null);
 
   /* ─────────────────────────────── 모델 */
   const gradeOf = pct => state.data.model.grade_thresholds.find(g => pct >= g.min && pct < g.max)
@@ -80,6 +109,8 @@
   }
 
   function wxModeFor(dateKey) {
+    // 오늘 날짜는 실시간 관측(강수·한파)을 먼저 반영한다.
+    if (dateKey === TODAY && state.wxSel === 'auto' && state.wxLive.mode) return state.wxLive.mode;
     const d = state.data.weather.days.find(x => x.date === dateKey);
     if (!d) return 'clear';
     if (d.precipitation_chance >= 60) return 'rain';
@@ -92,7 +123,9 @@
     const occ = occupancyFor(dateKey);
     const mode = wxModeFor(dateKey);
     const g = gradeOf(occ.pct);
-    const adj = mode === 'rain' ? 1 : 0;
+    // 우천은 모든 이용자, 폭염·한파는 교통약자(휠체어·유모차·고령자) 모드에서 1단계 상향
+    const weak = state.persona !== 'general';
+    const adj = (mode === 'rain' || ((mode === 'heat' || mode === 'cold') && weak)) ? 1 : 0;
     const order = ['safe', 'caution', 'busy', 'danger'];
     const gAdj = adj ? state.data.model.grade_thresholds.find(t => t.key === order[Math.min(3, order.indexOf(g.key) + adj)]) : g;
     return { occ, mode, grade: g, gradeAdj: gAdj, adj };
@@ -189,25 +222,35 @@
 
     // 날짜 선택
     const sel = $('#daySelect');
-    sel.innerHTML = upcomingDates().map(dt => {
+    const dates = upcomingDates();
+    if (!dates.includes(dateKey)) dates.unshift(dateKey);
+    sel.innerHTML = dates.map(dt => {
       const list = showsOn(dt);
       const n = new Set(list.map(s => s.ev.id)).size;
       const tail = dt === TODAY ? '오늘' : `공연 ${n}건`;
       return `<option value="${dt}"${dt === dateKey ? ' selected' : ''}>${md(dt)} (${wd(dt)}) · ${tail}</option>`;
     }).join('');
 
-    // 동시 개최 경보 (1줄)
+    // 경보 (동시 개최 + 실시간 기상 위험)
     const alertRow = $('#alertRow');
+    const alerts = [];
     const eventCount = new Set(shows.map(s => s.ev.id)).size;
     if (eventCount >= 2) {
       const first = shows[0], last = shows[shows.length - 1];
-      alertRow.hidden = false;
-      alertRow.textContent = `${md(dateKey)} 공연 ${eventCount}건 동시 개최`
-        + ` (${first.start}~${fmtMin(toMin(last.start) + last.dur)}) — 대중교통을 권장해요`;
-    } else {
-      alertRow.hidden = true;
-      alertRow.textContent = '';
+      alerts.push(`${md(dateKey)} 공연 ${eventCount}건 동시 개최`
+        + ` (${first.start}~${fmtMin(toMin(last.start) + last.dur)}) — 대중교통을 권장해요`);
     }
+    const haz = liveHazard();
+    if (haz) alerts.push(haz.headline);
+    alertRow.hidden = !alerts.length;
+    alertRow.classList.toggle('is-multi', alerts.length > 1);
+    alertRow.innerHTML = alerts.length
+      ? `<span class="alert-txt">${alerts.map(t => esc(t)).join('<br>')}</span>`
+      : '';
+
+    // 실시간 배지·관측 시각
+    const todayLive = $('#todayLive');
+    if (todayLive) todayLive.innerHTML = liveBadgeHTML();
 
     // 히어로
     const g = risk.gradeAdj;
@@ -220,7 +263,9 @@
     const actEl = $('#heroAct');
     if (!main) {
       evEl.textContent = '예정된 공연이 없어요';
-      actEl.textContent = '주차장이 여유로울 것으로 예상돼요. 편하게 방문하세요.';
+      actEl.textContent = risk.adj
+        ? `${MODE_LABEL[risk.mode] || '기상'} 영향으로 주차 혼잡이 조금 올라갈 수 있어요 — 지하주차장을 이용하세요`
+        : '주차장이 여유로울 것으로 예상돼요. 편하게 방문하세요.';
     } else {
       const extra = eventCount > 1 ? ` · 외 ${eventCount - 1}건` : '';
       evEl.innerHTML = `<span class="when">${main.start}</span> ${esc(venueOf(main.ev).name)}`
@@ -232,7 +277,7 @@
       else if (g.key === 'busy') line = `${hm}까지 도착하면 여유롭게 입장할 수 있어요 · 지하철 5·9호선 권장`;
       else if (g.key === 'caution') line = `${hm}까지 도착하면 좋아요 · 주차는 여유 있는 편이에요`;
       else line = '주차가 여유로워요 · 자가용으로 편하게 오세요';
-      if (risk.adj) line += ' · 우천 반영';
+      if (risk.adj) line += ' · ' + (MODE_LABEL[risk.mode] || '기상') + ' 반영';
       actEl.textContent = line;
     }
 
@@ -240,6 +285,7 @@
     const live = d.live;
     const realPct = Math.round((live.realtime_parked / live.capacity) * 1000) / 10;
     const aq = d.weather.air_quality && d.weather.air_quality.pm10 ? d.weather.air_quality.pm10.grade_1h : null;
+    const lc = dateKey === TODAY ? liveNow() : null;
     const facts = [
       {
         v: `${nfmt(live.realtime_parked)}<small>대</small>`,
@@ -251,7 +297,11 @@
         k: '예상 점유',
         s: `${risk.occ.kind === 'official' ? '공식 예상값' : '자체 추정'}`,
       },
-      {
+      lc ? {
+        v: `${Math.round(lc.temperature_2m)}<small>°</small>`,
+        k: '날씨 · 실시간',
+        s: `${condShort(wmoCond(lc.weather_code))} · 습도 ${lc.relative_humidity_2m}%`,
+      } : {
         v: wxDay ? `${wxDay.high_c}<small>°</small>` : '—',
         k: '날씨',
         s: wxDay
@@ -273,6 +323,13 @@
     const peak = Math.max(...vals);
     const off = officialFor(state.dateKey);
 
+    if (!shows.length) {
+      // 공연이 없는 날은 빈 막대 대신 한 줄 안내만 남기고 카드를 줄인다.
+      $('#chart').innerHTML = '<p class="chart-empty">공연이 없는 날이에요. 시간대별 혼잡 예측은 공연 일정이 있는 날에 표시됩니다.</p>';
+      $('#chartConcl').innerHTML = '주차장이 하루 종일 여유로울 것으로 예상돼요.';
+      return;
+    }
+
     const bars = vals.map(v => `<i class="${v >= peak - 3 ? 'is-peak' : ''}" style="--v:${v}"></i>`).join('');
     const axisLabels = { 9: '09:00', 12: '12:00', 15: '15:00', 18: '18:00', 21: '21:00' };
     const axis = slots.map(m => `<span>${axisLabels[m / 60] || ''}</span>`).join('');
@@ -283,20 +340,15 @@
     </div><div class="chart-axis">${axis}</div>`;
 
     // 한 줄 결론
-    let concl;
-    if (!shows.length) {
-      concl = '공연이 없는 날이라 <b>하루 종일 여유로워요</b>.';
-    } else {
-      const startIdx = vals.findIndex(v => v >= peak - 4);
-      let endIdx = startIdx;
-      for (let i = startIdx; i < vals.length; i++) if (vals[i] >= peak - 4) endIdx = i;
-      const t1 = fmtMin(slots[startIdx]), t2 = fmtMin(slots[endIdx] + 30);
-      const g = risk.gradeAdj;
-      const minBefore = GRADE_X[g.key];
-      const arrive = toMin(main.start) - minBefore;
-      const hm = fmtMin((arrive % 1440 + 1440) % 1440);
-      concl = `<b>${t1}~${t2}</b>에 가장 붐벼요. 공연 ${minBefore}분 전(${hm})까지 도착하세요.`;
-    }
+    const startIdx = vals.findIndex(v => v >= peak - 4);
+    let endIdx = startIdx;
+    for (let i = startIdx; i < vals.length; i++) if (vals[i] >= peak - 4) endIdx = i;
+    const t1 = fmtMin(slots[startIdx]), t2 = fmtMin(slots[endIdx] + 30);
+    const g = risk.gradeAdj;
+    const minBefore = GRADE_X[g.key];
+    const arrive = toMin(main.start) - minBefore;
+    const hm = fmtMin((arrive % 1440 + 1440) % 1440);
+    const concl = `<b>${t1}~${t2}</b>에 가장 붐벼요. 공연 ${minBefore}분 전(${hm})까지 도착하세요.`;
     $('#chartConcl').innerHTML = concl;
   }
 
@@ -520,33 +572,189 @@
 
   /* ─────────────────────────────── 맞춤·기상 */
   const WX_MODES = [
+    { k: 'auto', label: '실시간' },
     { k: 'clear', label: '맑음' },
     { k: 'rain', label: '우천' },
     { k: 'heat', label: '폭염' },
     { k: 'cold', label: '한파' },
   ];
 
+  const curModeOf = () => (state.wxSel === 'auto' ? wxModeFor(state.dateKey) : state.wxSel);
+
+  function liveBadgeHTML() {
+    const l = state.wxLive;
+    if (l.status === 'live') {
+      return `<span class="wx-dot" aria-hidden="true"></span>실시간 (Open-Meteo Live) · ${esc(hmOf(l.at))} 관측`;
+    }
+    if (l.status === 'loading') {
+      return `<span class="wx-dot is-wait" aria-hidden="true"></span>실시간 기상 불러오는 중…`;
+    }
+    return `<span class="wx-dot is-fallback" aria-hidden="true"></span>실시간 연결 실패 — 예보 스냅샷(${esc(state.data.live.collected_at)})으로 계속 동작`;
+  }
+
+  function liveModeOf(cur, hours, todayKey) {
+    if (!cur) return null;
+    if (Number(cur.precipitation || 0) > 0 || RAIN_CODES.has(Number(cur.weather_code))) return 'rain';
+    const todayProbs = hours.filter(h => h.t.slice(0, 10) === todayKey)
+      .map(h => (h.p == null ? 0 : h.p));
+    if (todayProbs.length && Math.max(...todayProbs) >= 60) return 'rain';   // 오늘 남은 시간 강수확률 기준
+    if (Number(cur.temperature_2m) >= 33) return 'heat';
+    if (Number(cur.temperature_2m) <= 0) return 'cold';
+    return 'clear';
+  }
+
+  /* 실시간 관측에서 강수·한파가 감지되면 위험도와 동선 안내에 자동 반영한다. */
+  function liveHazard() {
+    const l = state.wxLive;
+    if (l.status !== 'live' || state.dateKey !== TODAY || !l.mode || l.mode === 'clear') return null;
+    const c = l.cur;
+    const observed = Number(c.precipitation || 0) > 0 || RAIN_CODES.has(Number(c.weather_code));
+    const temp = Number(c.temperature_2m).toFixed(1);
+
+    if (l.mode === 'rain') {
+      const det = observed
+        ? `강수량 ${Number(c.precipitation || 0).toFixed(1)}mm · ${cond(wmoCond(c.weather_code))}`
+        : (l.maxAt ? `강수확률 최대 ${l.maxProb}% · ${hourOf(l.maxAt)}` : `강수확률 ${l.maxProb}%`);
+      return {
+        mode: 'rain',
+        observed,
+        det,
+        headline: observed
+          ? `실시간 강수 감지(${det}) — 지하주차장 우선 · 20분 일찍 도착`
+          : `강수 예보 자동 반영(${det}) — 지하주차장 우선 · 20분 일찍 도착`,
+        guide: observed
+          ? `지금 비가 내리고 있어요(${det}) — 실내로 이어지는 지하주차장(P2·소마미술관 지하)으로 바로 진입하세요.`
+          : `오늘 ${hourOf(l.maxAt)} 강수확률이 최대 ${l.maxProb}%까지 올라요 — 실내로 이어지는 지하주차장(P2·소마미술관 지하)으로 바로 진입하세요.`,
+      };
+    }
+
+    const det = `현재 ${temp}℃`;
+    return {
+      mode: l.mode,
+      observed: true,
+      det,
+      headline: `실시간 ${MODE_LABEL[l.mode]} 감지(${det}) — 교통약자는 위험도 1단계 상향`,
+      guide: `지금 ${temp}℃ — 교통약자는 위험도가 1단계 높아요. 이동 시간을 조정하고 실내 대기를 늘리세요.`,
+    };
+  }
+
+  /* Open-Meteo 호출 — 실패·오프라인이면 예보 스냅샷으로 자동 대체된다. */
+  async function loadLiveWeather() {
+    if (state.data) { renderToday(); renderCare(); }
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 7000);
+    try {
+      const res = await fetch(OPEN_METEO_URL, { signal: ctrl.signal, cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const j = await res.json();
+      const cur = j.current || {};
+      const h = j.hourly || {};
+      const times = h.time || [];
+      const probs = h.precipitation_probability || [];
+      const mms = h.precipitation || [];
+      const key = String(cur.time || '').slice(0, 13) + ':00';
+      let idx = times.indexOf(key);
+      if (idx < 0) idx = times.findIndex(t => t >= key);
+      if (idx < 0) idx = 0;
+      const hours = times.slice(idx, idx + 12).map((t, k) => ({ t: t, p: probs[idx + k], mm: mms[idx + k] }));
+      const todayHours = hours.filter(h => h.t.slice(0, 10) === TODAY);
+      const maxP = todayHours.reduce((a, h) => Math.max(a, h.p == null ? 0 : h.p), 0);
+      const maxAt = (todayHours.find(h => (h.p || 0) === maxP) || {}).t || null;
+      state.wxLive = {
+        status: 'live', cur, hours, at: cur.time,
+        mode: liveModeOf(cur, hours, TODAY),
+        maxProb: maxP, maxAt,
+      };
+    } catch (e) {
+      state.wxLive = { status: 'fallback', cur: null, hours: [], at: null, mode: null };
+    } finally {
+      clearTimeout(timer);
+      if (state.data) { renderToday(); renderCare(); }
+    }
+  }
+
   function renderCare() {
     const d = state.data;
     const day = d.weather.days.find(x => x.date === state.dateKey) || d.weather.days[0];
     const now = d.weather.now;
     const aq = d.weather.air_quality;
-    const mode = state.wx || wxModeFor(state.dateKey);
+    const mode = curModeOf();
+    const live = state.wxLive;
+    const lc = state.dateKey === TODAY ? liveNow() : null;
 
     $('#wxSeg').innerHTML = WX_MODES.map(m =>
-      `<button type="button" data-wx="${m.k}" aria-pressed="${mode === m.k}">${m.label}</button>`).join('');
-    $$('#wxSeg button').forEach(b => b.onclick = () => { state.wx = b.dataset.wx; renderCare(); });
+      `<button type="button" data-wx="${m.k}" aria-pressed="${state.wxSel === m.k}">${m.label}</button>`).join('');
+    $$('#wxSeg button').forEach(b => b.onclick = () => {
+      state.wxSel = b.dataset.wx;
+      renderToday();
+      renderCare();
+    });
 
-    const label = (WX_MODES.find(m => m.k === mode) || WX_MODES[0]).label;
-    $('#wxNow').innerHTML = `${label} ${day ? day.high_c + '°' : now.temperature_c + '°'}`
-      + `<span>${md(day.date)}(${wd(day.date)}) 예보 · 최저 ${day.low_c}° · 강수 ${day.precipitation_chance}% · 습도 ${now.humidity}%</span>`;
+    $('#wxLive').innerHTML = liveBadgeHTML();
+
+    const label = MODE_LABEL[mode] || '맑음';
+    const bigT = lc ? `${Number(lc.temperature_2m).toFixed(1)}°` : (day ? `${day.high_c}°` : `${now.temperature_c}°`);
+    $('#wxNow').innerHTML = `${label} ${bigT}`
+      + `<span>${lc ? '실시간 관측' : '예보 스냅샷'}`
+      + (day
+        ? ` · ${md(day.date)}(${wd(day.date)}) 최고 ${day.high_c}° · 최저 ${day.low_c}°`
+          + ` · 강수확률 ${lc ? `최대 ${live.maxProb}` : day.precipitation_chance}%`
+        : '')
+      + `</span>`;
+
+    const grid = lc ? [
+      ['기온', `${Number(lc.temperature_2m).toFixed(1)}℃`],
+      ['습도', `${lc.relative_humidity_2m}%`],
+      ['강수량(1시간)', `${Number(lc.precipitation || 0).toFixed(1)}mm`],
+      ['풍속', `${Math.round(lc.wind_speed_10m)}km/h`],
+    ] : [
+      ['기온', `${now.temperature_c}℃`],
+      ['습도', `${now.humidity}%`],
+      ['강수확률', `${day ? day.precipitation_chance : '—'}%`],
+      ['풍속', `${now.wind_kmh}km/h`],
+    ];
+    $('#wxNowGrid').innerHTML = grid.map(([k, v]) =>
+      `<div><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`).join('');
+
+    const wrap = $('#wxHoursWrap');
+    if (lc && live.hours.length) {
+      const n = window.innerWidth <= 560 ? 8 : 12;
+      wrap.hidden = false;
+      $('#wxHours').innerHTML = live.hours.slice(0, n).map(h => {
+        const p = h.p == null ? 0 : Math.round(h.p);
+        return `<li><span class="p">${p}%</span>`
+          + `<span class="bar" style="height:${Math.round(3 + p * 0.4)}px"></span>`
+          + `<span class="t">${hourOf(h.t)}</span></li>`;
+      }).join('');
+    } else {
+      wrap.hidden = true;
+      $('#wxHours').innerHTML = '';
+    }
+
+    // 실시간 위험 경보 — 교통약자 케어 모드
+    const haz = liveHazard();
+    const box = $('#wxAlert');
+    if (haz) {
+      const rk = riskFor(state.dateKey);
+      const moved = rk.gradeAdj.key !== rk.grade.key;
+      box.hidden = false;
+      box.innerHTML = `<p class="wx-alert-t">${esc(haz.headline)}</p>`
+        + `<p class="wx-alert-b">예상 위험도 `
+        + (moved
+          ? `${esc(GRADE_TEXT[rk.grade.key])} → ${esc(GRADE_TEXT[rk.gradeAdj.key])}`
+          : `${esc(GRADE_TEXT[rk.grade.key])} 유지 · 교통약자(휠체어·유모차·고령자) 모드에서 1단계 상향`)
+        + ` · 아래 동선 안내에 반영했어요.</p>`;
+    } else {
+      box.hidden = true;
+      box.innerHTML = '';
+    }
 
     const risk = riskFor(state.dateKey);
     const main = mainShow(state.dateKey);
     const arrive = main ? fmtMin(toMin(main.start) - GRADE_X[risk.gradeAdj.key]) : null;
     const aqGrade = aq && aq.pm10 ? aq.pm10.grade_1h : null;
 
-    const guide = {
+    let guide = {
       clear: [
         '주차와 도보 모두 기상 영향이 없어요.',
         aqGrade ? `미세먼지 ${aqGrade} · 야외 이동에 무리 없어요.` : '야외 이동에 무리 없는 날씨예요.',
@@ -568,6 +776,10 @@
         '제상·예열 시간을 포함해 20분 일찍 출발하세요.',
       ],
     }[mode];
+    if (haz) {
+      const first = haz.guide;
+      guide = [first].concat(guide);
+    }
     $('#wxGuide').innerHTML = guide.map(t => `<li>${esc(t)}</li>`).join('');
 
     const pick = names => d.shelters.filter(s => names.some(n => s.name.includes(n)));
@@ -596,7 +808,11 @@
     const p = state.persona;
     $('#personaSeg').innerHTML = PERSONAS.map(x =>
       `<button type="button" data-p="${x.k}" aria-pressed="${p === x.k}">${x.label}</button>`).join('');
-    $$('#personaSeg button').forEach(b => b.onclick = () => { state.persona = b.dataset.p; renderPersona(); });
+    $$('#personaSeg button').forEach(b => b.onclick = () => {
+      state.persona = b.dataset.p;
+      renderToday();
+      renderCare();
+    });
 
     const v = venueForDate(state.dateKey);
     const lotId = lotIdOf(v.nearest_parking) || 'P5';
@@ -684,7 +900,8 @@
     $('#dataNote').innerHTML = `<b>산출 방식</b> — ${esc(m.formula)}`
       + `<br>최근접 근거: ${esc(m.anchors[0])}`
       + `<br><b>한계</b> — 공식 예상값은 주말 KSPO DOME 공연일에만 게시되어, 그 외 날짜는 자체 추정치입니다. 연계 데이터(7,803건)는 서비스키가 필요한 API로, 공개 표본 10건으로 필드 구조를 검증했습니다.`
-      + `<br>데이터 기준 ${esc(d.meta.data_as_of)} · 수집 ${esc(d.live.collected_at)}`;
+      + `<br>데이터 기준 ${esc(d.meta.data_as_of)} · 수집 ${esc(d.live.collected_at)}`
+      + `<br><b>실시간 기상</b> — Open-Meteo Forecast API(API 키 불필요, CC BY 4.0)를 브라우저에서 직접 호출합니다. 좌표 37.5206, 127.1213(올림픽공원). 호출이 실패하거나 오프라인이면 위 스냅샷 예보로 자동 대체됩니다.`;
   }
 
   /* ─────────────────────────────── 조작 */
@@ -727,6 +944,8 @@
     renderContacts();
     renderSources();
     setTab((location.hash || '#today').slice(1), { silent: true });
+    loadLiveWeather();   // 실시간 기상 — 실패해도 스냅샷 예보로 계속 동작
+    setInterval(() => { if (!document.hidden) loadLiveWeather(); }, 10 * 60 * 1000);
   }
 
   document.addEventListener('DOMContentLoaded', init);

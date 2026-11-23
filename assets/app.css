@@ -170,6 +170,9 @@ h1 { font-size: clamp(1.5rem, 3.4vw, 1.875rem); font-weight: 800; letter-spacing
   content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%;
   background: var(--busy); box-shadow: 0 0 0 4px rgba(226, 98, 27, .14);
 }
+.alert.is-multi { align-items: flex-start; }
+.alert.is-multi::before { margin-top: .55em; }
+.alert .alert-txt { display: block; min-width: 0; line-height: 1.5; }
 
 /* ───────────────────────────── 히어로 */
 .hero {
@@ -262,6 +265,10 @@ h1 { font-size: clamp(1.5rem, 3.4vw, 1.875rem); font-weight: 800; letter-spacing
 .chart-concl {
   margin-top: 16px; font-size: .9375rem; font-weight: 500; color: var(--ink-2);
   letter-spacing: -0.02em; line-height: 1.5;
+}
+.chart-empty {
+  padding: 6px 0 2px; font-size: .9375rem; color: var(--ink-3);
+  letter-spacing: -0.02em; line-height: 1.6;
 }
 .chart-concl b { color: var(--ink); font-weight: 700; }
 
@@ -372,6 +379,46 @@ h1 { font-size: clamp(1.5rem, 3.4vw, 1.875rem); font-weight: 800; letter-spacing
 .shelter li:first-child { border-top: 0; }
 .shelter .n { font-weight: 600; letter-spacing: -0.02em; }
 .shelter .w { color: var(--ink-3); font-size: .8125rem; text-align: right; flex: none; max-width: 58%; }
+
+/* ── 실시간 기상(Open-Meteo) ── */
+.live-line .wx-dot {
+  display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--safe); margin-right: 6px; vertical-align: middle;
+}
+.live-line .wx-dot.is-wait { background: var(--caution); }
+.live-line .wx-dot.is-fallback { background: var(--ink-3); }
+.today-live { text-align: left; margin: 14px 0 12px; }
+
+.seg-cap { margin-top: 10px; font-size: .75rem; font-weight: 500; color: var(--ink-3); letter-spacing: -0.01em; }
+
+.wx-alert {
+  margin-top: 16px; padding: 14px 16px; border-radius: var(--radius-sm);
+  background: #FCEFEF; display: grid; gap: 3px;
+}
+.wx-alert-t { font-size: .875rem; font-weight: 700; color: #B32626; letter-spacing: -0.02em; line-height: 1.45; }
+.wx-alert-b { font-size: .8125rem; color: #7C3B3B; letter-spacing: -0.01em; line-height: 1.55; }
+
+.wx-now {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px; margin-top: 16px; padding-top: 16px;
+  border-top: 1px solid var(--hair);
+}
+.wx-now > div { display: grid; gap: 1px; min-width: 0; }
+.wx-now .k { font-size: .75rem; font-weight: 600; color: var(--ink-3); letter-spacing: -0.01em; }
+.wx-now .v { font-size: .9375rem; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+
+.wx-hours-wrap { margin-top: 22px; }
+.wx-hours { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; }
+.wx-hours li {
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  gap: 4px; height: 74px; min-width: 0;
+}
+.wx-hours .p { font-size: .625rem; font-weight: 700; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.wx-hours .bar {
+  width: 100%; max-width: 16px; min-height: 3px;
+  background: var(--primary); opacity: .55; border-radius: 3px;
+}
+.wx-hours .t { font-size: .625rem; font-weight: 600; color: var(--ink-3); white-space: nowrap; }
 
 .reco { margin-top: 20px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .reco b { font-size: 1.75rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
@@ -509,6 +556,9 @@ h1 { font-size: clamp(1.5rem, 3.4vw, 1.875rem); font-weight: 800; letter-spacing
 
   .seg { display: flex; width: 100%; }
   .seg button { flex: 1 1 0; padding: 10px 4px; font-size: .875rem; }
+  .seg-cap { font-size: .6875rem; }
+  .wx-now { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .wx-hours li { height: 68px; }
 
   .rows > div { grid-template-columns: 72px minmax(0, 1fr); gap: 10px; }
   .shelter li { flex-direction: column; gap: 2px; }
@@ -569,6 +619,9 @@ h1 { font-size: clamp(1.5rem, 3.4vw, 1.875rem); font-weight: 800; letter-spacing
 :root[data-contrast="high"] .icon-btn[aria-pressed="true"] { background: #000; color: #fff; }
 :root[data-contrast="high"] .icon-btn { background: #fff; border: 1.5px solid #000; }
 :root[data-contrast="high"] .alert { background: #FFE9A8; color: #6B3A00; }
+:root[data-contrast="high"] .wx-alert { background: #FFE9A8; }
+:root[data-contrast="high"] .wx-alert-t, :root[data-contrast="high"] .wx-alert-b { color: #6B3A00; }
+:root[data-contrast="high"] .wx-hours .bar { background: #000; opacity: 1; }
 :root[data-contrast="high"] .chart-ref { border-top-color: #000; }
 :root[data-contrast="high"] .map-svg .park { fill: #F7F9F4; }
 :root[data-contrast="high"] .map-svg .venue,

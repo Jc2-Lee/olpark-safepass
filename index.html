@@ -43,7 +43,7 @@
   <section class="view" id="view-today" aria-labelledby="todayTitle">
     <div class="view-head">
       <div class="view-head-l">
-        <p class="eyebrow" id="todayDate">11월 22일 일요일</p>
+        <p class="eyebrow" id="todayDate">오늘</p>
         <h1 id="todayTitle">오늘의 올림픽공원</h1>
       </div>
       <label class="day-select">
@@ -52,6 +52,8 @@
         <svg class="day-select-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </label>
     </div>
+
+    <p class="live-line today-live" id="todayLive"></p>
 
     <p class="alert" id="alertRow" hidden></p>
 
@@ -109,11 +111,19 @@
         <p class="eyebrow">날씨와 이동약자</p>
         <h1 id="careTitle">맞춤 안내</h1>
       </div>
+      <p class="live-line" id="wxLive"></p>
     </div>
 
     <article class="card care-card">
       <div class="seg" id="wxSeg" role="group" aria-label="기상 조건"></div>
+      <p class="seg-cap" id="wxCap">실시간 기상이 자동 반영돼요. 버튼을 누르면 시뮬레이션으로 바꿔 테스트할 수 있어요.</p>
+      <div class="wx-alert" id="wxAlert" role="status" hidden></div>
       <p class="care-now" id="wxNow"></p>
+      <div class="wx-now" id="wxNowGrid" aria-live="polite"></div>
+      <div class="wx-hours-wrap" id="wxHoursWrap" hidden>
+        <h3 class="shelter-title">시간대별 강수확률</h3>
+        <ul class="wx-hours" id="wxHours"></ul>
+      </div>
       <ul class="guide" id="wxGuide"></ul>
       <div class="shelter">
         <h3 class="shelter-title">실내 대기 · 쉼터</h3>
