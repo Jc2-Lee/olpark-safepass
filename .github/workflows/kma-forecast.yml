@@ -1,0 +1,40 @@
+# 기상청 단기예보를 3시간마다 받아 data/kma.json 으로 저장한다.
+# 인증키는 저장소 Settings → Secrets and variables → Actions 의 KMA_SERVICE_KEY 에만 둔다.
+# 키가 없으면 스크립트가 아무 것도 하지 않고, 웹앱은 Open-Meteo 로 동작한다.
+name: 기상청 단기예보 갱신
+
+on:
+  # 자동 실행은 최종 연결 단계에서 켠다(인증키 등록 후 아래 두 줄의 주석을 푼다).
+  # 단기예보 발표 02·05·08·11·14·17·20·23시(KST) + 20분. GitHub cron 은 UTC 기준.
+  # schedule:
+  #   - cron: '20 17,20,23,2,5,8,11,14 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kma-forecast
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 단기예보·초단기실황 받기
+        env:
+          KMA_SERVICE_KEY: ${{ secrets.KMA_SERVICE_KEY }}
+        run: python3 scripts/fetch_kma.py
+      - name: 바뀌었으면 커밋
+        run: |
+          if [ -n "$(git status --porcelain data/kma.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/kma.json
+            git commit -m "chore: 기상청 단기예보 갱신"
+            git pull --rebase --autostash
+            git push
+          else
+            echo "변경 없음"
+          fi
