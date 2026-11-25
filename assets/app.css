@@ -245,6 +245,7 @@ a { color: var(--accent); }
 .chart-bars i.g-busy { background: #F2A06A; }
 .chart-bars i.g-danger { background: #E8746A; }
 .chart-bars i.is-peak { outline: 2px solid var(--ink); outline-offset: -2px; }
+.chart-bars i.is-ov { background-image: repeating-linear-gradient(45deg, rgba(11,46,92,.28) 0 3px, transparent 3px 7px); }
 .chart-ref { position: absolute; left: 0; right: 0; bottom: calc(var(--ref) * 1%); border-top: 2px dashed var(--accent); }
 .chart-ref span { position: absolute; right: 0; top: -22px; font-size: .72rem; font-weight: 800; color: var(--accent); background: var(--card); padding: 0 4px; }
 .chart-guide { position: absolute; left: 0; right: 0; border-top: 1px dotted #CBC8BF; }
@@ -724,6 +725,8 @@ a { color: var(--accent); }
 .brief .lamp i { width: 13px; height: 13px; }
 .brief-grade { font-size: 2.1rem; font-weight: 800; line-height: 1.15; }
 .brief-sub { color: var(--on-navy-2); font-size: .95rem; }
+.brief-warn { background: #dcebff; color: #0b2e5c; border-left: 6px solid #2f6fd6; border-radius: var(--r-sm); padding: 10px 14px; font-weight: 800; font-size: .95rem; line-height: 1.45; }
+.brief-warn[hidden] { display: none; }
 .brief-go { margin-top: 6px; background: #fff; color: var(--ink); border-radius: var(--r-sm); padding: 12px 14px; font-weight: 800; font-size: .98rem; }
 .brows { margin-top: 12px; background: var(--card); border-radius: 18px; box-shadow: var(--shadow); overflow: hidden; }
 .brows li + li { border-top: 1px solid var(--line-2); }

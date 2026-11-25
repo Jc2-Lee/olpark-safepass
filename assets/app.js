@@ -171,6 +171,27 @@
     return 'clear';
   }
 
+  /* 한파 정보 — 오늘은 실시간(기상청 → Open-Meteo) 일 최저기온, 다른 날은 예보 일 최저기온을
+     같은 기준(coldWaveOf)으로 판정해 첫 화면·상세 화면 경보 문구에 쓴다. */
+  const n1 = x => String(+Number(x).toFixed(1));
+  function coldInfo(dk) {
+    if (state.wxSel !== 'auto') return state.wxSel === 'cold' ? { src: 'sim', det: '시연 조건' } : null;
+    let lows, src;
+    const l = state.wxLive;
+    if (dk === TODAY && l.status === 'live' && l.mode) {
+      if (l.mode !== 'cold') return null;
+      lows = l.lows || {}; src = 'live';
+    } else {
+      if (wxModeFor(dk) !== 'cold') return null;
+      lows = { prev: forecastLow(shiftDay(dk, -1)), today: forecastLow(dk), next: forecastLow(shiftDay(dk, 1)) };
+      src = 'forecast';
+    }
+    const kind = coldWaveOf(dk, lows.prev, lows.today, lows.next);
+    if (!kind) return null;
+    const why = kind === 'drop' ? `전날보다 ${n1(lows.prev - lows.today)}℃ 내려감` : '-12℃ 이하 이틀 이상';
+    return { src, low: lows.today, det: `최저 ${n1(lows.today)}℃ · ${why}` };
+  }
+
   function riskFor(dateKey) {
     const occ = occupancyFor(dateKey);
     const mode = wxModeFor(dateKey);
@@ -202,9 +223,19 @@
         else if (m > en + 60 && m <= en + 90) w = 0.2;
         demand += s.seats * w;
       });
-      return Math.max(8, Math.min(98, Math.round(12 + 74 * (demand / 15000))));
+      return Math.round(12 + 74 * (demand / 15000));
     });
-    return { slots, vals, shows };
+    // 동시공연 가중 — 대표 점유율과 같은 값(겹침 1건 +6%p, 2건 이상 +12%p)을
+    // 실제로 입·퇴장이 맞물리는 충돌 구간(conflictBands)에 해당하는 30분 칸에만 더한다.
+    // 공식 예상값이 있는 날은 대표 점유율에도 가중을 넣지 않으므로 차트에서도 뺀다.
+    const bonus = officialFor(dateKey) ? 0 : overlapBonus(overlapPairs(shows).length);
+    const bands = bonus ? conflictBands(shows) : [];
+    const boosted = slots.map(m => bands.some(([s0, e0]) => m < e0 && m + 30 > s0));
+    const base = vals.map(v => Math.max(8, Math.min(98, v)));
+    const out = vals.map((v, i) => Math.max(8, Math.min(98, v + (boosted[i] ? bonus : 0))));
+    const raised = out.some((v, i) => v > base[i]);
+    const anyBoost = boosted.some(Boolean);
+    return { slots, vals: out, shows, bonus, bands: anyBoost ? bands : [], boosted, raised };
   }
 
   /* ─────────────────────────────── 공통 */
@@ -434,6 +465,10 @@
     }
     const haz = liveHazard();
     if (haz) alerts.push(haz.headline);
+    else {
+      const ci = coldInfo(dateKey);
+      if (ci && ci.src === 'forecast') alerts.push(`${md(dateKey)}(${wd(dateKey)}) 한파 예보(${ci.det}) — 기상청 한파주의보 기준 충족, 교통약자는 위험도 1단계 상향`);
+    }
     const alertRow = $('#alertRow');
     alertRow.hidden = !alerts.length;
     alertRow.innerHTML = alerts.length ? `<ul>${alerts.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '';
@@ -492,7 +527,7 @@
     let wxEff;
     if (risk.mode === 'rain') wxEff = '<b class="up">+1단계</b>';
     else if (risk.mode === 'heat' || risk.mode === 'cold') wxEff = weak ? '<b class="up">+1단계</b>' : '<b class="flat">교통약자만 +1</b>';
-    else wxEff = '<b class="flat">영향 없음</b>';
+    else wxEff = weak ? '<b class="flat">영향 없음 · 폭염·한파 때 +1</b>' : '<b class="flat">영향 없음</b>';
     if (risk.adj && risk.grade.key === 'danger') wxEff = '<b class="flat">최고 단계 유지</b>';
     why.push([`${mLabel} (${wxSrc}) · 동행 ${PERSONA_LABEL[state.persona]}`, wxEff]);
     $('#whyList').innerHTML = why.map(([k, v]) => `<li><span>${k}</span>${v}</li>`).join('')
@@ -555,6 +590,16 @@
       $('#briefGo').textContent = g.key === 'safe' ? '추천: 언제 와도 여유로워요' : '추천: 이동 시간을 넉넉히 잡으세요';
     }
 
+    // 한파 경보 — 첫 화면에서도 바로 보이게 (실시간·예보·시연 모두)
+    const ci = coldInfo(dk);
+    const warn = $('#briefWarn');
+    if (warn) {
+      warn.hidden = !ci;
+      warn.textContent = !ci ? ''
+        : ci.src === 'sim' ? '한파 시연 중 — 휠체어·유모차·어르신은 혼잡 신호를 한 단계 높여 안내해요.'
+          : `한파 주의 — ${dk === TODAY ? '오늘' : '이 날'} ${ci.det}. 휠체어·유모차·어르신은 혼잡 신호를 한 단계 높여 안내해요.`;
+    }
+
     // 공유용 한 문장 결론 (맨 위)
     const feel = { safe: '한산해요', caution: '조금 붐벼요', busy: '붐벼요', danger: '매우 붐벼요' }[g.key] || '확인하세요';
     const lead = dk === TODAY ? '오늘은' : `${md(dk)}(${wd(dk)})은`;
@@ -574,6 +619,7 @@
       wxV = `${wxDay.high_c}°`;
       wxS = `${condShort(wxDay.condition)} · 비 올 확률 ${wxDay.precipitation_chance}%`;
     }
+    if (ci) wxS += ' · 한파 주의';
     $('#bWxS').textContent = wxS; $('#bWxV').textContent = wxV;
 
     // 주차: 오늘은 실측값(동2문·남2문·북2문 합계), 다른 날짜는 예측값. 공연일엔 가장 붐비는 시간을 덧붙인다.
@@ -844,7 +890,7 @@
   }
 
   function renderChart(risk, main, shows) {
-    const { slots, vals } = timeline(state.dateKey);
+    const { slots, vals, bonus, bands, boosted, raised } = timeline(state.dateKey);
     const peak = Math.max(...vals);
     const off = officialFor(state.dateKey);
 
@@ -854,7 +900,7 @@
       return;
     }
 
-    const bars = vals.map((v, i) => `<i class="g-${gradeOf(v).key}${v >= peak - 3 ? ' is-peak' : ''}" style="--v:${v}" title="${fmtMin(slots[i])} ${v}%"></i>`).join('');
+    const bars = vals.map((v, i) => `<i class="g-${gradeOf(v).key}${v >= peak - 3 ? ' is-peak' : ''}${boosted[i] ? ' is-ov' : ''}" style="--v:${v}" title="${fmtMin(slots[i])} ${v}%${boosted[i] ? ` (동시공연 +${bonus}%p)` : ''}"></i>`).join('');
     const guides = [50, 70, 90].map(v => `<div class="chart-guide" style="bottom:${v}%"><span>${v}</span></div>`).join('');
     const axisLabels = { 9: '9시', 12: '12시', 15: '15시', 18: '18시', 21: '21시' };
     const axis = slots.map(m => `<span>${(m % 60 === 0 && axisLabels[m / 60]) || ''}</span>`).join('');
@@ -870,7 +916,10 @@
     const t1 = fmtMin(slots[startIdx]), t2 = fmtMin(slots[endIdx] + 30);
     const minBefore = GRADE_X[risk.gradeAdj.key];
     const hm = fmtMin(((toMin(main.start) - minBefore) % 1440 + 1440) % 1440);
-    $('#chartConcl').innerHTML = `<b>${t1}~${t2}</b>에 가장 붐벼요. 공연 ${minBefore}분 전(${hm})까지 도착하세요.`;
+    const ovTxt = !bands.length ? ''
+      : raised ? ` 공연끼리 입·퇴장이 겹치는 ${bands.map(bandTxt).join(', ')}에는 동시공연 가중 +${bonus}%p를 더했어요(빗금 막대, 최대 98%).`
+        : ` 공연끼리 입·퇴장이 겹치는 ${bands.map(bandTxt).join(', ')}은 이미 최대치(98%)라 동시공연 가중을 더해도 그대로예요.`;
+    $('#chartConcl').innerHTML = `<b>${t1}~${t2}</b>에 가장 붐벼요. 공연 ${minBefore}분 전(${hm})까지 도착하세요.${ovTxt}`;
   }
 
   /* ─────────────────────────────── 안전지도
