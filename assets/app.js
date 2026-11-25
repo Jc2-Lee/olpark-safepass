@@ -1277,7 +1277,7 @@
   async function loadKma() {
     if (location.protocol === 'file:') return null;   // 단일 HTML 파일로 열면 읽을 수 없다
     try {
-      const res = await fetch('data/kma.json', { cache: 'no-store' });
+      const res = await fetch(`data/kma.json?t=${Date.now()}`, { cache: 'no-store' });
       if (!res.ok) return null;
       const k = await res.json();
       const age = (Date.now() - Date.parse(k.fetched_at)) / 3600000;
@@ -1311,7 +1311,7 @@
   async function loadParkingLive() {
     if (location.protocol === 'file:') return;
     try {
-      const res = await fetch('data/parking_live.json', { cache: 'no-store' });
+      const res = await fetch(`data/parking_live.json?t=${Date.now()}`, { cache: 'no-store' });
       if (!res.ok) return;
       const p = await res.json();
       const age = (Date.now() - Date.parse(p.fetched_at)) / 3600000;
@@ -1853,7 +1853,15 @@
     loadParkingLive();   // 실시간 주차 — data/parking_live.json 이 없으면 수집 시점 값 유지
     loadAed();           // AED 위치 — data/aed.json 이 없으면 카드 숨김
     loadSubway();        // 지하철 엘리베이터 — data/subway.json 이 없으면 카드 숨김
-    setInterval(() => { if (!document.hidden) loadLiveWeather(); }, 10 * 60 * 1000);
+    // 화면이 떠 있는 동안 10분마다 기상청·주차 JSON 을 다시 읽는다(?t= 로 GitHub Pages 캐시도 피함).
+    // 다른 탭에 갔다가 돌아왔을 때 10분이 지났으면 바로 다시 읽는다. 공공 API 를 직접 부르지 않는다(키 노출 방지).
+    const REFRESH_MS = 10 * 60 * 1000;
+    let lastPull = Date.now();
+    const pull = () => { lastPull = Date.now(); loadLiveWeather(); loadParkingLive(); };
+    setInterval(() => { if (!document.hidden) pull(); }, REFRESH_MS);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && Date.now() - lastPull >= REFRESH_MS) pull();
+    });
   }
 
   document.addEventListener('DOMContentLoaded', init);
