@@ -540,12 +540,12 @@
     const realPct = Math.round((live.realtime_parked / live.capacity) * 1000) / 10;
     const lc = dateKey === TODAY ? liveNow() : null;
     const facts = [
-      live.src === 'live'
-        ? { k: '주차 현황 <span class="tag t-live">실시간</span>', v: `${nfmt(live.realtime_parked)}<small>대</small>`, s: `${nfmt(live.capacity)}면 중 ${realPct}% · ${esc(hmOf(live.at))} 기준` }
+      live.src === 'live' || live.src === 'recent'
+        ? { k: `주차 현황 <span class="tag ${live.src === 'live' ? 't-live">실시간' : 't-real">실측'}</span>`, v: `${nfmt(live.realtime_parked)}<small>대</small>`, s: `${nfmt(live.capacity)}면 중 ${realPct}% · ${hmOf(live.at)} 기준` }
         : { k: '주차 현황 <span class="tag t-real">실측</span>', v: `${nfmt(live.realtime_parked)}<small>대</small>`, s: `${nfmt(live.capacity)}면 중 ${realPct}% · ${md(live.date)} 수집` },
       { k: `예상 점유 <span class="tag${occ.kind === 'official' ? ' t-official' : ''}">${occ.kind === 'official' ? '공식' : '추정'}</span>`, v: `${occ.pct}<small>%</small>`, s: occ.bonus ? `동시공연 +${occ.bonus}%p 포함` : (occ.kind === 'official' ? 'KSPO 게시값' : '좌석 규모 산식') },
       lc
-        ? { k: '날씨 <span class="tag t-live">실시간</span>', v: `${Math.round(lc.temperature_2m)}<small>℃</small>`, s: `${condShort(wmoCond(lc.weather_code))} · 습도 ${lc.relative_humidity_2m}%` }
+        ? { k: state.wxLive.stale ? '날씨 <span class="tag t-real">기상청</span>' : '날씨 <span class="tag t-live">실시간</span>', v: `${Math.round(lc.temperature_2m)}<small>℃</small>`, s: `${condShort(wmoCond(lc.weather_code))} · 습도 ${lc.relative_humidity_2m}%` }
         : { k: '날씨 <span class="tag">예보</span>', v: wxDay ? `${wxDay.high_c}<small>℃</small>` : '—', s: wxDay ? `${condShort(wxDay.condition)} · 비 ${wxDay.precipitation_chance}%` : '예보 없음' },
     ];
     $('#facts').innerHTML = facts.map(f => `<div class="fact"><span class="fact-k">${f.k}</span><span class="fact-v">${f.v}</span><span class="fact-s">${esc(f.s)}</span></div>`).join('');
@@ -637,7 +637,7 @@
       pv.className += ' is-' + gradeOf(risk.occ.pct).key;
     } else if (lv && lv.capacity) {
       const pct = Math.round((lv.realtime_parked / lv.capacity) * 100);
-      const isLive = lv.src === 'live';
+      const isLive = lv.src === 'live' || lv.src === 'recent';   // 최근 받은 값은 받은 시각과 함께
       $('#bParkS').textContent = `${nfmt(lv.realtime_parked)} / ${nfmt(lv.capacity)}면 · ` + (isLive ? `${hmOf(lv.at)} 기준` : `${md(lv.date)} 수집`) + busyTxt;
       pv.textContent = `${pct}%`;
       pv.className += ' is-' + gradeOf(pct).key;  // 등급 색을 숫자에도(실시간·수집값 모두)
@@ -1095,6 +1095,8 @@
     const live = d.live;
     $('#mapLive').innerHTML = live.src === 'live'
       ? `지금 <b>${nfmt(live.realtime_parked)}대</b> / ${nfmt(live.capacity)}대 주차 중`
+      : live.src === 'recent'
+      ? `${esc(hmOf(live.at))} 기준 <b>${nfmt(live.realtime_parked)}대</b> / ${nfmt(live.capacity)}대 주차`
       : `${md(live.date)} 수집 <b>${nfmt(live.realtime_parked)}대</b> / ${nfmt(live.capacity)}대 주차`;
   }
 
@@ -1191,6 +1193,9 @@
   function liveBadgeHTML() {
     const l = state.wxLive;
     if (l.status === 'live') {
+      if (l.src === 'kma' && l.stale) {
+        return `<span class="wx-dot is-wait" aria-hidden="true"></span>기상청 단기예보 · ${esc(hmOf(l.got))}에 받은 값`;
+      }
       return l.src === 'kma'
         ? `<span class="wx-dot" aria-hidden="true"></span>기상청 단기예보 · ${esc(hmOf(l.at))} 실황`
         : `<span class="wx-dot" aria-hidden="true"></span>실시간 (Open-Meteo) · ${esc(hmOf(l.at))} 관측`;
@@ -1201,13 +1206,13 @@
     return `<span class="wx-dot is-fallback" aria-hidden="true"></span>실시간 연결 실패 — 예보 스냅샷(${esc(state.data.live.collected_at)})으로 계속 동작`;
   }
 
-  function liveModeOf(cur, hours, todayKey, lows) {
+  function liveModeOf(cur, hours, todayKey, lows, useObs = true) {
     if (!cur) return null;
-    if (Number(cur.precipitation || 0) > 0 || RAIN_CODES.has(Number(cur.weather_code))) return 'rain';
+    if (useObs && (Number(cur.precipitation || 0) > 0 || RAIN_CODES.has(Number(cur.weather_code)))) return 'rain';
     const todayProbs = hours.filter(h => h.t.slice(0, 10) === todayKey)
       .map(h => (h.p == null ? 0 : h.p));
     if (todayProbs.length && Math.max(...todayProbs) >= 60) return 'rain';   // 오늘 남은 시간 강수확률 기준
-    if (Number(cur.temperature_2m) >= 33) return 'heat';
+    if (useObs && Number(cur.temperature_2m) >= 33) return 'heat';
     if (lows && coldWaveOf(todayKey, lows.prev, lows.today, lows.next)) return 'cold';
     return 'clear';
   }
@@ -1217,7 +1222,7 @@
     const l = state.wxLive;
     if (l.status !== 'live' || state.dateKey !== TODAY || !l.mode || l.mode === 'clear') return null;
     const c = l.cur;
-    const observed = Number(c.precipitation || 0) > 0 || RAIN_CODES.has(Number(c.weather_code));
+    const observed = !l.stale && (Number(c.precipitation || 0) > 0 || RAIN_CODES.has(Number(c.weather_code)));
     const temp = Number(c.temperature_2m).toFixed(1);
 
     if (l.mode === 'rain') {
@@ -1263,8 +1268,12 @@
   }
 
   /* 기상청 단기예보: GitHub Actions(scripts/fetch_kma.py)가 키를 숨긴 채 받아 둔 data/kma.json 을 읽는다.
-     파일이 없거나(키 미등록) 6시간 넘게 갱신되지 않았으면 null → Open-Meteo 로 대체. */
+     6시간 안이면 그대로, 그보다 오래됐으면 마지막으로 받은 값을 받은 시각과 함께 보여준다(stale).
+     GitHub 예약 실행이 자주 늦어서, Open-Meteo·옛 예보 스냅샷으로 넘어가지 않게 한다.
+     오래된 값은 '지금 비 옴' 같은 관측 판정에는 쓰지 않고 예보(강수확률·최저기온)로만 판정한다.
+     파일이 없거나 48시간 넘게 못 받았을 때만 null → Open-Meteo 로 대체. */
   const KMA_MAX_AGE_H = 6;
+  const KMA_KEEP_H = 48;
   async function loadKma() {
     if (location.protocol === 'file:') return null;   // 단일 HTML 파일로 열면 읽을 수 없다
     try {
@@ -1272,7 +1281,8 @@
       if (!res.ok) return null;
       const k = await res.json();
       const age = (Date.now() - Date.parse(k.fetched_at)) / 3600000;
-      if (!(age >= 0 && age <= KMA_MAX_AGE_H) || !k.now || !Array.isArray(k.hourly)) return null;
+      if (!(age >= -0.1 && age <= KMA_KEEP_H) || !k.now || !Array.isArray(k.hourly)) return null;
+      const stale = age > KMA_MAX_AGE_H;
       const nowKey = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 13) + ':00';
       const hours = k.hourly.filter(h => h.t >= nowKey).slice(0, 12).map(h => ({ t: h.t, p: h.pop, mm: h.pcp_mm }));
       const todayHours = hours.filter(h => h.t.slice(0, 10) === TODAY);
@@ -1283,8 +1293,8 @@
       const lows = { prev: lowOf(shiftDay(TODAY, -1)), today: lowOf(TODAY), next: lowOf(shiftDay(TODAY, 1)) };
       const cur = k.now;
       return {
-        status: 'live', src: 'kma', cur, hours, at: cur.time,
-        mode: liveModeOf(cur, hours, TODAY, lows),
+        status: 'live', src: 'kma', cur, hours, at: cur.time, stale, got: k.fetched_at.slice(0, 16),
+        mode: liveModeOf(cur, hours, TODAY, lows, !stale),
         maxProb: maxP, maxAt, lows,
       };
     } catch (e) {
@@ -1293,8 +1303,11 @@
   }
 
   /* 실시간 주차: GitHub Actions(scripts/fetch_parking.py)가 키를 숨긴 채 받아 둔 data/parking_live.json.
-     파일이 없거나 2시간 넘게 갱신되지 않았으면 appdata.json 의 수집 시점 값을 그대로 쓴다. */
+     2시간 안이면 '실시간', 그보다 오래됐으면 마지막으로 받은 값을 받은 시각과 함께('실측') 보여준다.
+     GitHub 예약 실행은 늦거나 건너뛰는 일이 잦아서, 옛 수집 스냅샷(appdata.json)으로 돌아가지 않게 한다.
+     48시간 넘게 못 받았거나 파일이 없을 때만 appdata.json 값을 쓴다. */
   const PARKING_MAX_AGE_H = 2;
+  const PARKING_KEEP_H = 48;
   async function loadParkingLive() {
     if (location.protocol === 'file:') return;
     try {
@@ -1302,9 +1315,9 @@
       if (!res.ok) return;
       const p = await res.json();
       const age = (Date.now() - Date.parse(p.fetched_at)) / 3600000;
-      if (!(age >= 0 && age <= PARKING_MAX_AGE_H) || !Number.isFinite(p.parked) || !p.capacity) return;
+      if (!(age >= -0.1 && age <= PARKING_KEEP_H) || !Number.isFinite(p.parked) || !p.capacity) return;
       const at = p.fetched_at.slice(0, 16);
-      state.data.live = { ...state.data.live, src: 'live', at, date: at.slice(0, 10), realtime_parked: p.parked, capacity: p.capacity };
+      state.data.live = { ...state.data.live, src: age <= PARKING_MAX_AGE_H ? 'live' : 'recent', at, date: at.slice(0, 10), realtime_parked: p.parked, capacity: p.capacity };
       renderToday();
       renderMap();
       renderDetail();
@@ -1370,7 +1383,7 @@
 
     $('#wxLive').innerHTML = liveBadgeHTML();
     $('#wxSrc').innerHTML = live.status === 'live' && live.src === 'kma'
-      ? '날씨는 기상청 단기예보 조회서비스(공공데이터포털) 값이에요. 3시간마다 받아 둔 예보·실황을 보여줘요. <a href="#sources" data-tab-link="sources">데이터 출처</a>'
+      ? `날씨는 기상청 단기예보 조회서비스(공공데이터포털) 값이에요. 3시간마다 받아 둔 예보·실황을 보여줘요${live.stale ? ` — 최근 갱신이 늦어 ${esc(hmOf(live.got))}에 받은 값이에요` : ''}. <a href="#sources" data-tab-link="sources">데이터 출처</a>`
       : '날씨는 Open-Meteo 예보 API를 접속할 때 직접 불러와요(기상청 API 아님). 불러오지 못하면 수집 시점 예보 스냅샷을 보여줘요. <a href="#sources" data-tab-link="sources">데이터 출처</a>';
 
     const label = MODE_LABEL[mode] || '맑음';
@@ -1389,11 +1402,11 @@
     $('#wxChip').innerHTML = `<span class="wc-ic" aria-hidden="true">${WX_IC[chipIc]}</span>`
       + `<span class="wc-t"><b>${esc(skyTxt)}</b> ${esc(bigT)}${esc(tail)}`
       + `${rainP != null ? ` · 강수확률 ${lc ? '최대 ' : ''}${rainP}%` : ''}</span>`
-      + `<span class="wc-src">${sim ? '시연 조건 · 실제 날씨 아님' : lc ? (live.src === 'kma' ? '기상청 단기예보' : 'Open-Meteo 실시간') : '예보 스냅샷'}</span>`;
+      + `<span class="wc-src">${sim ? '시연 조건 · 실제 날씨 아님' : lc ? (live.src === 'kma' ? (live.stale ? `기상청 · ${esc(hmOf(live.got))} 받음` : '기상청 단기예보') : 'Open-Meteo 실시간') : '예보 스냅샷'}</span>`;
     $('#wxChip').dataset.mode = mode;
     queueMicrotask(renderSums);
     $('#wxNow').innerHTML = `${esc(skyTxt)} ${bigT}${esc(tail)}`
-      + `<span>${lc ? '실시간 관측' : '예보 스냅샷'}`
+      + `<span>${lc ? (live.stale ? `${esc(hmOf(live.got))}에 받은 기상청 값` : '실시간 관측') : '예보 스냅샷'}`
       + (day
         ? ` · ${md(day.date)}(${wd(day.date)}) 최고 ${day.high_c}° · 최저 ${day.low_c}°`
           + ` · 강수확률 ${lc ? `최대 ${live.maxProb}` : day.precipitation_chance}%`
