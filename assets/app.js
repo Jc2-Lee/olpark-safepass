@@ -572,7 +572,7 @@
 
   function renderBrief() {
     if (!$('#brief') || !state.data) return;
-    if (!state.aed) { $('#bAedS').textContent = 'AED 위치는 긴급연락에서 확인'; $('#bAedV').textContent = '보기 ›'; }
+    if (!state.aed) { $('#bAedS').textContent = 'AED 위치는 긴급연락에서 확인'; $('#bAedV').textContent = ''; }
     const d = state.data, dk = state.dateKey;
     const risk = riskFor(dk), g = risk.gradeAdj, main = mainShow(dk);
     const wxDay = d.weather.days.find(x => x.date === dk);
@@ -586,12 +586,15 @@
     if (main) {
       const hm = fmtMin(((toMin(main.start) - GRADE_X[g.key]) % 1440 + 1440) % 1440);
       $('#briefGo').textContent = `추천: ${hm}까지 도착 (공연 ${GRADE_X[g.key]}분 전)`;
-    } else {
-      $('#briefGo').textContent = g.key === 'safe' ? '추천: 언제 와도 여유로워요' : '추천: 이동 시간을 넉넉히 잡으세요';
     }
 
     // 한파 경보 — 첫 화면에서도 바로 보이게 (실시간·예보·시연 모두)
     const ci = coldInfo(dk);
+    // 추천 문구는 경고와 어긋나지 않게: 한파면 '언제 와도 여유' 대신 옷차림·낮 시간 안내
+    if (!main) {
+      $('#briefGo').textContent = ci ? '추천: 따뜻하게 입고, 기온이 오르는 낮 시간에 오세요'
+        : g.key === 'safe' ? '추천: 언제 와도 여유로워요' : '추천: 이동 시간을 넉넉히 잡으세요';
+    }
     const warn = $('#briefWarn');
     if (warn) {
       warn.hidden = !ci;
@@ -600,13 +603,6 @@
           : `한파 주의 — ${dk === TODAY ? '오늘' : '이 날'} ${ci.det}. 휠체어·유모차·어르신은 혼잡 신호를 한 단계 높여 안내해요.`;
     }
 
-    // 공유용 한 문장 결론 (맨 위)
-    const feel = { safe: '한산해요', caution: '조금 붐벼요', busy: '붐벼요', danger: '매우 붐벼요' }[g.key] || '확인하세요';
-    const lead = dk === TODAY ? '오늘은' : `${md(dk)}(${wd(dk)})은`;
-    const rainH = rainRun(dk);
-    const tail = main ? ` ${fmtMin(((toMin(main.start) - GRADE_X[g.key]) % 1440 + 1440) % 1440)}까지 도착하세요.`
-      : (rainH.length ? ` 비 올 수 있는 ${+rainH[0].t.slice(11, 13)}~${+rainH[rainH.length - 1].t.slice(11, 13) + 1}시는 피하세요.` : '');
-    $('#briefLine').textContent = `${lead} ${feel}.${tail}`;
 
     // 날씨
     const lc = dk === TODAY ? liveNow() : null;
@@ -636,14 +632,15 @@
     pv.className = 'bv num';
     const lv = d.live;
     if (dk !== TODAY) {
-      $('#bParkS').textContent = `예상 최대 ${risk.occ.pct}%` + (busyTxt || ' · 공연 없음');
-      pv.textContent = '지도 ›';
+      $('#bParkS').textContent = '예상 최대 점유' + (busyTxt || ' · 공연 없음');
+      pv.textContent = `${risk.occ.pct}%`;
+      pv.className += ' is-' + gradeOf(risk.occ.pct).key;
     } else if (lv && lv.capacity) {
       const pct = Math.round((lv.realtime_parked / lv.capacity) * 100);
       const isLive = lv.src === 'live';
       $('#bParkS').textContent = `${nfmt(lv.realtime_parked)} / ${nfmt(lv.capacity)}면 · ` + (isLive ? `${hmOf(lv.at)} 기준` : `${md(lv.date)} 수집`) + busyTxt;
       pv.textContent = `${pct}%`;
-      if (isLive) pv.className += ' ' + (pct >= 90 ? 'is-danger' : pct >= 70 ? 'is-busy' : pct >= 50 ? 'is-caution' : 'is-safe');
+      pv.className += ' is-' + gradeOf(pct).key;  // 등급 색을 숫자에도(실시간·수집값 모두)
     } else {
       $('#bParkS').textContent = '주차 정보 없음' + busyTxt; pv.textContent = '—';
     }
@@ -652,7 +649,7 @@
     const a = state.aed;
     const near = a && Array.isArray(a.items) ? a.items.filter(it => /한국체육산업개발/.test(it.org) && it.dist_m != null).sort((p, q) => p.dist_m - q.dist_m)[0] : null;
     $('#bAedS').textContent = near ? `공원 중심에서 가까운 곳 · ${near.place.replace(/\s+/g, ' ')}` : 'AED 위치는 긴급연락에서 확인';
-    $('#bAedV').textContent = near ? `${nfmt(near.dist_m)}m` : '보기 ›';
+    $('#bAedV').textContent = near ? `${nfmt(near.dist_m)}m` : '';
 
     renderTransit(main);
   }
@@ -919,6 +916,8 @@
     const ovTxt = !bands.length ? ''
       : raised ? ` 공연끼리 입·퇴장이 겹치는 ${bands.map(bandTxt).join(', ')}에는 동시공연 가중 +${bonus}%p를 더했어요(빗금 막대, 최대 98%).`
         : ` 공연끼리 입·퇴장이 겹치는 ${bands.map(bandTxt).join(', ')}은 이미 최대치(98%)라 동시공연 가중을 더해도 그대로예요.`;
+    const ovLegend = boosted.some(Boolean) ? '<p class="chart-legend"><i class="ov" aria-hidden="true"></i>빗금 막대 = 공연끼리 입·퇴장이 겹치는 시간</p>' : '';
+    $('#chart').insertAdjacentHTML('beforeend', ovLegend);
     $('#chartConcl').innerHTML = `<b>${t1}~${t2}</b>에 가장 붐벼요. 공연 ${minBefore}분 전(${hm})까지 도착하세요.${ovTxt}`;
   }
 
@@ -996,7 +995,7 @@
     $$('#mapView button').forEach(bt => bt.setAttribute('aria-pressed', String(bt.dataset.view === state.mapView)));
     const big = !zoom && vw() <= 760;  // 폰에서 공원 전체를 볼 때는 글자를 키운다(지도가 화면 폭에 맞춰 줄어들기 때문)
     const phoneZoom = zoom && vw() <= 760;  // 폰 '공연장 주변': 지도가 약 0.57배로 줄어드니 글자를 키워 화면에서 13px 이상 되게
-    const F = big ? { v: 25, l: 22, g: 21, p: 21, s: 18, st: 20 } : phoneZoom ? { v: 23, l: 24, g: 22, p: 19, s: 16, st: 21 } : { v: 19, l: 17, g: 16, p: 17, s: 14, st: 16 };
+    const F = big ? { v: 25, l: 22, g: 21, p: 21, s: 18, st: 20 } : phoneZoom ? { v: 23, l: 24, g: 22, p: 21, s: 16, st: 21 } : { v: 19, l: 17, g: 16, p: 17, s: 14, st: 16 };
     let s = '';
 
     // 공원 바탕(개략 경계)
@@ -1006,12 +1005,15 @@
     // 물·잔디·지명
     GEO.places.forEach(p => {
       const { x, y } = PX(p.lat, p.lon);
+      const halfW = (p.kind === 'small' ? F.s : F.p) * p.id.length * 0.5;
+      const clipped = x - halfW < VB[0] || x + halfW > VB[0] + VB[2];
       if (p.kind === 'moat') s += `<ellipse class="water" cx="${x}" cy="${y}" rx="62" ry="22" transform="rotate(-18 ${x} ${y})"/>`;
       if (p.kind === 'lake') s += `<ellipse class="water" cx="${x}" cy="${y}" rx="34" ry="17"/>`;
       if (p.kind === 'lawn') s += `<ellipse class="lawn" cx="${x}" cy="${y}" rx="54" ry="30"/>`;
       const fs = p.kind === 'small' ? F.s : F.p;
       const dy = p.dy != null ? p.dy : p.kind === 'moat' || p.kind === 'lake' ? 42 : 6;
-      s += `<text class="lbl${p.kind === 'small' ? ' is-small' : ''}" x="${x}" y="${y + dy}" text-anchor="middle" font-size="${fs}">${p.id}</text>`;
+      // 작은 회색 지명(미술관·박물관·광장)과 화면 끝에서 잘리는 지명은 그리지 않는다(어르신 가독성)
+      if (p.kind !== 'small' && !clipped) s += `<text class="lbl" x="${x}" y="${y + dy}" text-anchor="middle" font-size="${fs}">${p.id}</text>`;
     });
 
     // 지하철역: 점은 실제 역 위치, 이름표는 pos(br 오른쪽 아래 · ar 오른쪽 위 · bl 왼쪽 아래)
@@ -1158,7 +1160,7 @@
       <p class="detail-kicker">공연장</p>
       <h2 class="detail-title">${esc(info.name)}</h2>
       <p class="detail-sub">${esc(info.alias)} · ${nfmt(info.seats)}석</p>
-      <div class="detail-big"><b>${main ? esc(main.start) : '—'}</b><span>${main ? '공연 시작' : '이 날 공연 없음'}</span></div>
+      ${main ? `<div class="detail-big"><b>${esc(main.start)}</b><span>공연 시작</span></div>` : '<div class="detail-big is-none"><span>이 날 공연 없음</span></div>'}
       ${main ? `<p class="detail-sub" style="margin-top:6px">${esc(main.ev.title)}</p>` : ''}
       <dl class="detail-rows">
         <div><dt class="k">주차</dt><dd class="v">${esc(info.nearest_parking)}</dd></div>

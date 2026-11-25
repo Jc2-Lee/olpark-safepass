@@ -784,3 +784,30 @@ a { color: var(--accent); }
 .care-body .rows > div { font-size: .95rem; }
 .care-body .fine { margin-top: 10px; }
 @media (max-width: 760px) { .care-body { padding: 4px 16px 16px; } .care-body .rows > div { grid-template-columns: 64px 1fr; } }
+
+/* ═══════════════════════════ 디자인 다듬기 (2026-11-25) — v5 모양·18px·44px·대비는 그대로 */
+/* 1) 오늘: 아래 버튼 여섯 개 → '혼잡·주차 상세' 하나만 크게 (나머지는 아래 탭·푸터에 있음) */
+.bmain { margin-top: 12px; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; padding: 12px 16px;
+  background: var(--navy); color: #fff; border-radius: var(--r-md); font-weight: 800; font-size: 1.05rem; text-decoration: none; }
+.bmain:hover { filter: brightness(1.15); }
+.bmain span { font-size: 1.25rem; line-height: 1; }
+:root[data-contrast="high"] .bmain { background: #000; border: 2px solid #000; }
+/* 2) 등급 색을 글자에도: 어두운 카드 위 밝은 등급색(대비 5.9:1 이상, 큰 글자) */
+.brief-grade { color: var(--gb); }
+:root[data-contrast="high"] .brief-grade { color: #fff; }
+/* 3) 한파 경고: 파랑 안내 → 주황 경고 + ! 표시 */
+.brief-warn { display: flex; gap: 10px; align-items: flex-start; background: var(--busy-s); color: #5A2200; border-left: 6px solid var(--busy-b); }
+.brief-warn::before { content: '!'; flex-shrink: 0; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--busy); color: #fff; font-weight: 900; font-size: .85rem; margin-top: 1px; }
+:root[data-contrast="high"] .brief-warn { background: #fff; color: #000; border: 2px solid #000; border-left-width: 6px; }
+/* 4) 누르는 줄은 모두 › 표시, 누를 수 없는 줄(버스)은 표시 없음 */
+.bch { flex-shrink: 0; font-size: 1.4rem; font-weight: 700; line-height: 1; color: var(--muted); margin-left: 2px; }
+.bv:empty { display: none; }
+.bv + .bch { margin-left: 2px; }
+/* 5) 지도 '공연 없음' 칸: 검은 막대 없이 글자만 */
+.detail-big.is-none span { font-size: 1rem; font-weight: 700; color: var(--ink-2); }
+/* 5) 시간대 차트: 굵은 검은 테두리 빼고, 빗금 뜻을 범례로 */
+.chart-bars i.is-peak { outline: 0; }
+.chart-legend { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: .9rem; color: var(--ink-2); font-weight: 600; }
+.chart-legend i { width: 18px; height: 14px; border-radius: 3px; flex-shrink: 0; background: #E8746A repeating-linear-gradient(45deg, rgba(11,46,92,.28) 0 3px, transparent 3px 7px); }
+.chart-axis { font-size: .8rem; }
+.chart-guide span { font-size: .75rem; }
