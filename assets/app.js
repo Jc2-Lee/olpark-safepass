@@ -498,7 +498,7 @@
       const lb = evEl.querySelector('.link-btn');
       if (lb) lb.onclick = () => selectDate(lb.dataset.dk);
     } else {
-      const others = eventCount > 1 ? `<small>같은 날 다른 공연 ${eventCount - 1}건 · 총 ${nfmt(risk.occ.totalSeats)}석</small>` : `<small>${esc(venueOf(main.ev).name)} ${nfmt(main.seats)}석</small>`;
+      const others = eventCount > 1 ? '' : `<small>${esc(venueOf(main.ev).name)} ${nfmt(main.seats)}석</small>`;
       evEl.innerHTML = `<span class="when">${main.start}</span>${esc(main.ev.title)}${others}`;
     }
 
@@ -542,11 +542,7 @@
     const facts = [
       live.src === 'live' || live.src === 'recent'
         ? { k: `주차 현황 <span class="tag ${live.src === 'live' ? 't-live">실시간' : 't-real">실측'}</span>`, v: `${nfmt(live.realtime_parked)}<small>대</small>`, s: `${nfmt(live.capacity)}면 중 ${realPct}% · ${hmOf(live.at)} 기준` }
-        : { k: '주차 현황 <span class="tag t-real">실측</span>', v: `${nfmt(live.realtime_parked)}<small>대</small>`, s: `${nfmt(live.capacity)}면 중 ${realPct}% · ${md(live.date)} 수집` },
-      { k: `예상 점유 <span class="tag${occ.kind === 'official' ? ' t-official' : ''}">${occ.kind === 'official' ? '공식' : '추정'}</span>`, v: `${occ.pct}<small>%</small>`, s: occ.bonus ? `동시공연 +${occ.bonus}%p 포함` : (occ.kind === 'official' ? 'KSPO 게시값' : '좌석 규모 산식') },
-      lc
-        ? { k: state.wxLive.stale ? '날씨 <span class="tag t-real">기상청</span>' : '날씨 <span class="tag t-live">실시간</span>', v: `${Math.round(lc.temperature_2m)}<small>℃</small>`, s: `${condShort(wmoCond(lc.weather_code))} · 습도 ${lc.relative_humidity_2m}%` }
-        : { k: '날씨 <span class="tag">예보</span>', v: wxDay ? `${wxDay.high_c}<small>℃</small>` : '—', s: wxDay ? `${condShort(wxDay.condition)} · 비 ${wxDay.precipitation_chance}%` : '예보 없음' },
+        : { k: '주차 현황 <span class="tag t-real">실측</span>', v: `${nfmt(live.realtime_parked)}<small>대</small>`, s: `${nfmt(live.capacity)}면 중 ${realPct}% · ${md(live.date)} 수집` }
     ];
     $('#facts').innerHTML = facts.map(f => `<div class="fact"><span class="fact-k">${f.k}</span><span class="fact-v">${f.v}</span><span class="fact-s">${esc(f.s)}</span></div>`).join('');
 
@@ -581,7 +577,7 @@
     $('#briefDate').textContent = `${+dk.slice(5, 7)}월 ${+dk.slice(8, 10)}일 ${wd(dk)}요일` + (dk === TODAY ? ' · 오늘' : '') + (dk === TODAY && d.live && d.live.src === 'live' ? ` · ${hmOf(d.live.at)} 기준` : '');
     $('#briefGrade').textContent = GRADE_TEXT[g.key] || g.label;
     $('#briefSub').textContent = main
-      ? `${main.start} ${main.ev.title} · 예상 주차 점유 ${risk.occ.pct}%`
+      ? `${main.start} ${main.ev.title}`
       : (risk.adj ? `공연은 없지만 ${MODE_LABEL[risk.mode]} 영향으로 한 단계 높여 안내해요. 예상 주차 점유 ${risk.occ.pct}%` : (g.key === 'safe' ? '예정된 공연이 없어 주차장이 여유로운 날이에요.' : `예상 주차 점유 ${risk.occ.pct}%`));
     if (main) {
       const hm = fmtMin(((toMin(main.start) - GRADE_X[g.key]) % 1440 + 1440) % 1440);
@@ -1066,11 +1062,8 @@
       </g>`;
     });
 
-    // 방위: 북쪽 화살표 + 가장자리 동서남북
+    // 방위: 가장자리 동서남북
     const [vx, vy, vw2, vh] = VB;
-    s += `<g class="compass" transform="translate(${vx + vw2 - 50} ${vy + 62})" aria-hidden="true">
-      <circle r="30" class="cmp-ring"/><path d="M0,-24 L9,4 L0,-2 L-9,4 Z" class="cmp-n"/><path d="M0,24 L9,4 L0,-2 L-9,4 Z" class="cmp-s"/>
-      <text y="-34" text-anchor="middle" class="cmp-lbl" font-size="16">N</text></g>`;
     s += `<g class="dir" aria-hidden="true">
       <text x="${vx + vw2 * 0.3}" y="${vy + 24}" text-anchor="middle" font-size="${F.g}">북</text>
       <text x="${vx + vw2 / 2}" y="${vy + vh - 10}" text-anchor="middle" font-size="${F.g}">남</text>
@@ -1203,7 +1196,7 @@
     if (l.status === 'loading') {
       return `<span class="wx-dot is-wait" aria-hidden="true"></span>실시간 기상 불러오는 중…`;
     }
-    return `<span class="wx-dot is-fallback" aria-hidden="true"></span>실시간 연결 실패 — 예보 스냅샷(${esc(state.data.live.collected_at)})으로 계속 동작`;
+    return `<span class="wx-dot is-fallback" aria-hidden="true"></span>실시간 날씨를 받지 못해 ${esc(String(state.data.live.collected_at).slice(5, 10).replace('-', '/'))} 수집 예보로 보여줘요`;
   }
 
   function liveModeOf(cur, hours, todayKey, lows, useObs = true) {

@@ -155,7 +155,6 @@ a { color: var(--accent); }
 /* 신호 카드(다크) + 행동 계획 */
 .today-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; }
 .signal { background: var(--navy); color: var(--on-navy); padding: 22px 24px 24px; display: flex; flex-direction: column; gap: 16px; position: relative; overflow: hidden; }
-.signal::before { content: ''; position: absolute; right: -80px; top: -80px; width: 260px; height: 260px; border-radius: 50%; background: radial-gradient(circle, var(--gb) 0%, transparent 68%); opacity: .2; pointer-events: none; }
 .signal-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
 .signal-date { font-weight: 700; font-size: .9rem; color: var(--on-navy-2); }
 .signal-main { display: flex; align-items: center; gap: 18px; }
@@ -450,7 +449,10 @@ a { color: var(--accent); }
 
 /* 좁은 화면에서 FAQ 그리드가 내용 폭으로 늘어나지 않게 */
 .faq-grid > *, .care-grid > *, .today-grid > * { min-width: 0; }
-.tel-card li { flex-wrap: wrap; }
+.tel-card li { flex-wrap: nowrap; }
+.tel-n { flex: 1; min-width: 0; }
+.tel-card a { white-space: nowrap; }
+@media (max-width: 480px) { :root[data-font="lg"] .tel-card li { flex-wrap: wrap; } :root[data-font="lg"] .tel-n { flex-basis: 100%; } }
 
 /* 좁은 화면·큰 글자: '이유' 값이 라벨을 세로로 찌그러뜨리지 않게 아래 줄로 */
 @media (max-width: 374px) {
@@ -718,7 +720,6 @@ a { color: var(--accent); }
 
 /* ── 오늘 첫 화면(한눈에) */
 .brief { background: var(--navy); color: var(--on-navy); padding: 20px; display: flex; flex-direction: column; gap: 8px; position: relative; overflow: hidden; }
-.brief::before { content: ''; position: absolute; right: -80px; top: -80px; width: 240px; height: 240px; border-radius: 50%; background: radial-gradient(circle, var(--gb) 0%, transparent 68%); opacity: .2; pointer-events: none; }
 .brief-date { font-size: .86rem; font-weight: 700; color: var(--on-navy-2); }
 .brief-main { display: flex; align-items: center; gap: 14px; }
 .brief .lamp { flex-direction: row; padding: 8px 9px; gap: 5px; border-radius: 12px; }
@@ -811,3 +812,7 @@ a { color: var(--accent); }
 .chart-legend i { width: 18px; height: 14px; border-radius: 3px; flex-shrink: 0; background: #E8746A repeating-linear-gradient(45deg, rgba(11,46,92,.28) 0 3px, transparent 3px 7px); }
 .chart-axis { font-size: .8rem; }
 .chart-guide span { font-size: .75rem; }
+
+/* 제출 전 정리: 같은 정보 한 번만 */
+#wxChip, #todayLive { display: none !important; }   /* 날씨·실시간 상태는 아래 '오늘 날씨와 동선'에서 한 번만 */
+.facts { grid-template-columns: 1fr !important; }    /* 남은 칸은 실측 주차 하나 */
