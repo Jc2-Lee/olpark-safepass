@@ -216,13 +216,14 @@
           <button type="button" class="map-handle" id="mapHandle" aria-pressed="false" hidden>지도 움직이기</button>
         </div>
         <p class="map-msg" id="mapMsg" role="status" hidden></p>
-        <div class="map-filters" id="mapFilters" role="group" aria-label="지도에 표시할 항목">
-          <button type="button" class="mf" data-layer="gate" aria-pressed="true"><i class="lg-dot" aria-hidden="true"></i>출입문</button>
-          <button type="button" class="mf" data-layer="lot" aria-pressed="true"><i class="lg-sq" aria-hidden="true"></i>주차장</button>
-          <button type="button" class="mf" data-layer="venue" aria-pressed="true"><i class="lg-vpt" aria-hidden="true"></i>공연장</button>
-          <button type="button" class="mf" data-layer="today" aria-pressed="true"><i class="lg-ring" aria-hidden="true"></i>오늘 공연장</button>
-          <button type="button" class="mf" data-layer="station" aria-pressed="true"><i class="lg-stn" aria-hidden="true"></i>지하철역</button>
-          <button type="button" class="mf" data-layer="aed" aria-pressed="true"><i class="lg-aed" aria-hidden="true"></i>AED</button>
+        <p class="mf-hint" id="mfHint">지도에 보일 것 <span>· 누르면 켜지고 꺼져요</span></p>
+        <div class="map-filters" id="mapFilters" role="group" aria-labelledby="mfHint">
+          <button type="button" class="mf" data-layer="gate" aria-pressed="true"><b class="mf-ck" aria-hidden="true"></b><i class="lg-dot" aria-hidden="true"></i>출입문</button>
+          <button type="button" class="mf" data-layer="lot" aria-pressed="true"><b class="mf-ck" aria-hidden="true"></b><i class="lg-sq" aria-hidden="true"></i>주차장</button>
+          <button type="button" class="mf" data-layer="venue" aria-pressed="true"><b class="mf-ck" aria-hidden="true"></b><i class="lg-vpt" aria-hidden="true"></i>공연장</button>
+          <button type="button" class="mf" data-layer="today" aria-pressed="true"><b class="mf-ck" aria-hidden="true"></b><i class="lg-ring" aria-hidden="true"></i>오늘 공연장</button>
+          <button type="button" class="mf" data-layer="station" aria-pressed="true"><b class="mf-ck" aria-hidden="true"></b><i class="lg-stn" aria-hidden="true"></i>지하철역</button>
+          <button type="button" class="mf" data-layer="aed" aria-pressed="false"><b class="mf-ck" aria-hidden="true"></b><i class="lg-aed" aria-hidden="true"></i>AED(심장충격기)</button>
         </div>
         <p class="map-credit" id="mapCredit"></p>
       </article>

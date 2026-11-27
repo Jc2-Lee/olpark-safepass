@@ -841,12 +841,18 @@ a { color: var(--accent); }
 .map-msg[hidden] { display: none; }
 
 /* 표시 항목(범례 겸 필터) — 누르면 지도에서 켜고 끔 */
-.map-filters { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 2px 0; }
+.map-filters { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 2px 0; }
 .mf { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 4px 12px; border: 1.5px solid var(--line); background: #fff; border-radius: 999px; font-size: .8rem; font-weight: 700; color: var(--ink-2); }
 .mf i { display: inline-block; flex-shrink: 0; }
+.mf-hint { padding: 12px 2px 0; font-size: .86rem; font-weight: 800; color: var(--ink); }
+.mf-hint span { font-weight: 700; color: var(--muted); }
+/* 켜짐·꺼짐을 체크칸으로 바로 보이게 */
+.mf-ck { position: relative; flex-shrink: 0; width: 18px; height: 18px; border-radius: 5px; border: 2px solid #8A96A6; background: #fff; }
+.mf[aria-pressed="true"] .mf-ck { border-color: var(--navy); background: var(--navy); }
+.mf[aria-pressed="true"] .mf-ck::after { content: ''; position: absolute; left: 4px; top: 0; width: 5px; height: 10px; border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
 .mf[aria-pressed="true"] { border-color: var(--navy); color: var(--ink); }
-.mf[aria-pressed="false"] { background: #F1F0EC; color: var(--muted); }
-.mf[aria-pressed="false"] i { opacity: .3; }
+.mf[aria-pressed="false"] { background: #fff; border-color: #B6BFCB; color: var(--ink-2); }
+.mf[aria-pressed="false"] i { opacity: .55; }
 .lg-aed { width: 13px; height: 13px; border-radius: 4px; background: #fff; border: 2px solid var(--danger); position: relative; }
 .lg-aed::before, .lg-aed::after { content: ''; position: absolute; background: var(--danger); }
 .lg-aed::before { left: 50%; top: 1px; bottom: 1px; width: 2px; margin-left: -1px; }
@@ -890,6 +896,7 @@ a { color: var(--accent); }
 
 /* 고대비 */
 :root[data-contrast="high"] .mf { border-color: #000; }
+:root[data-contrast="high"] .mf-ck { border-color: #000; }
 :root[data-contrast="high"] .mf[aria-pressed="true"] { border-width: 2.5px; background: #fff; }
 :root[data-contrast="high"] .mk .mk-tag { border-color: #000; color: #000; background: #fff; }
 :root[data-contrast="high"] .mk.is-sel .mk-tag { background: #000; color: #fff; border-color: #000; }

@@ -20,7 +20,7 @@
     persona: 'general',
     mapSel: { kind: 'venue', id: 'dome' },
     mapMode: 'real',        // 'real' = 실지도(Leaflet), 'sketch' = 개략도(SVG). 실지도를 못 불러오면 sketch 로 바뀐다.
-    mapLayers: { gate: true, lot: true, venue: true, today: true, station: true, aed: true },
+    mapLayers: { gate: true, lot: true, venue: true, today: true, station: true, aed: false },
     tile: 'base',           // 브이월드 인증키가 있을 때만 쓰는 배경지도 종류(base · sat)
     dragLocked: true,       // 폰: 지도를 움직이지 않고 페이지가 먼저 스크롤되게 잠가 둔다
     faqQuery: '',
