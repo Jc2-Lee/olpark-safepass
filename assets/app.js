@@ -1365,7 +1365,8 @@
     const locked = isPhone() ? !!state.dragLocked : false;
     if (locked) LM.dragging.disable(); else LM.dragging.enable();
     if (!b) return;
-    setHidden(b, !isPhone());
+    // 실지도가 떠 있을 때만 '지도 움직이기' 손잡이를 보여 준다(개략도에서는 필요 없다).
+    setHidden(b, !isPhone() || state.mapMode !== 'real');
     b.setAttribute('aria-pressed', String(isPhone() && !locked));
     b.textContent = locked ? '지도 움직이기' : '지도 고정';
   }
