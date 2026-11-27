@@ -816,3 +816,17 @@ a { color: var(--accent); }
 /* 제출 전 정리: 같은 정보 한 번만 */
 #wxChip, #todayLive { display: none !important; }   /* 날씨·실시간 상태는 아래 '오늘 날씨와 동선'에서 한 번만 */
 .facts { grid-template-columns: 1fr !important; }    /* 남은 칸은 실측 주차 하나 */
+
+/* 지하철역: 범례(남색 알약)와 같은 모양으로 — 남색 바탕·흰 글씨, 호선 번호는 흰 원 */
+.map-svg .stn { fill: var(--navy); stroke: var(--navy); }
+.map-svg .stn-lbl { fill: #fff; font-weight: 800; }
+.map-svg .stn-badge { fill: #fff; }
+.map-svg .stn-badge-lbl { fill: var(--navy); }
+.map-svg .stn-leader { stroke: var(--navy); stroke-width: 2; }
+.map-svg .stn-pt { fill: var(--navy); stroke: #fff; stroke-width: 2.5; }
+.lg-stn { width: 26px; height: 14px; border-radius: 7px; background: var(--navy); position: relative; }
+.lg-stn::before { content: ''; position: absolute; left: 3px; top: 3px; width: 8px; height: 8px; border-radius: 50%; background: #fff; }
+/* 오늘 공연장은 눌러 고른 상태에서도 범례처럼 금색 테두리 */
+.map-svg .pin.is-sel .venue.is-main { stroke: #C98A00; stroke-width: 3.5; }
+.map-svg .pin.is-sel .venue-pt.is-main { fill: #C98A00; }
+.facts[hidden] { display: none !important; }

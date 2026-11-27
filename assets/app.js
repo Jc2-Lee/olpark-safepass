@@ -537,13 +537,14 @@
 
     // 지금 확인한 수치
     const live = d.live;
-    const realPct = Math.round((live.realtime_parked / live.capacity) * 1000) / 10;
-    const lc = dateKey === TODAY ? liveNow() : null;
-    const facts = [
-      live.src === 'live' || live.src === 'recent'
-        ? { k: `주차 현황 <span class="tag ${live.src === 'live' ? 't-live">실시간' : 't-real">실측'}</span>`, v: `${nfmt(live.realtime_parked)}<small>대</small>`, s: `${nfmt(live.capacity)}면 중 ${realPct}% · ${hmOf(live.at)} 기준` }
-        : { k: '주차 현황 <span class="tag t-real">실측</span>', v: `${nfmt(live.realtime_parked)}<small>대</small>`, s: `${nfmt(live.capacity)}면 중 ${realPct}% · ${md(live.date)} 수집` }
-    ];
+    const realPct = Math.min(100, Math.round((live.realtime_parked / live.capacity) * 1000) / 10);   // 집계가 정원을 넘으면 100%(만차)로 표시
+    const capTxt = live.realtime_parked > live.capacity ? `${nfmt(live.capacity)}면 넘게 집계(만차)` : `${nfmt(live.capacity)}면 중 ${realPct}%`;
+    // 실측 주차 대수는 '오늘'을 볼 때, 최근(48시간 안)에 받은 값일 때만 보여 준다.
+    // 다른 날짜에 오늘 대수를 붙이거나, 며칠 지난 스냅샷을 지금 값처럼 보이지 않게.
+    const facts = dateKey === TODAY && (live.src === 'live' || live.src === 'recent')
+      ? [{ k: `주차 현황 <span class="tag ${live.src === 'live' ? 't-live">실시간' : 't-real">실측'}</span>`, v: `${nfmt(live.realtime_parked)}<small>대</small>`, s: `${capTxt} · ${hmOf(live.at)} 기준` }]
+      : [];
+    $('#facts').hidden = !facts.length;
     $('#facts').innerHTML = facts.map(f => `<div class="fact"><span class="fact-k">${f.k}</span><span class="fact-v">${f.v}</span><span class="fact-s">${esc(f.s)}</span></div>`).join('');
 
     renderGantt(shows);
@@ -627,14 +628,16 @@
     const pv = $('#bParkV');
     pv.className = 'bv num';
     const lv = d.live;
-    if (dk !== TODAY) {
+    const lvFresh = lv && lv.capacity && (lv.src === 'live' || lv.src === 'recent');
+    // 다른 날짜, 또는 오늘이라도 실측이 오래된 스냅샷뿐이면 예측값을 보여 준다(며칠 전 대수를 '오늘'처럼 보이지 않게)
+    if (dk !== TODAY || !lvFresh) {
       $('#bParkS').textContent = '예상 최대 점유' + (busyTxt || ' · 공연 없음');
       pv.textContent = `${risk.occ.pct}%`;
       pv.className += ' is-' + gradeOf(risk.occ.pct).key;
     } else if (lv && lv.capacity) {
-      const pct = Math.round((lv.realtime_parked / lv.capacity) * 100);
+      const pct = Math.min(100, Math.round((lv.realtime_parked / lv.capacity) * 100));   // 정원 초과 집계는 100%로
       const isLive = lv.src === 'live' || lv.src === 'recent';   // 최근 받은 값은 받은 시각과 함께
-      $('#bParkS').textContent = `${nfmt(lv.realtime_parked)} / ${nfmt(lv.capacity)}면 · ` + (isLive ? `${hmOf(lv.at)} 기준` : `${md(lv.date)} 수집`) + busyTxt;
+      $('#bParkS').textContent = (lv.realtime_parked > lv.capacity ? `만차(${nfmt(lv.realtime_parked)}대 집계) · ` : `${nfmt(lv.realtime_parked)} / ${nfmt(lv.capacity)}면 · `) + (isLive ? `${hmOf(lv.at)} 기준` : `${md(lv.date)} 수집`) + busyTxt;
       pv.textContent = `${pct}%`;
       pv.className += ' is-' + gradeOf(pct).key;  // 등급 색을 숫자에도(실시간·수집값 모두)
     } else {
@@ -1015,10 +1018,14 @@
     // 지하철역: 점은 실제 역 위치, 이름표는 pos(br 오른쪽 아래 · ar 오른쪽 위 · bl 왼쪽 아래)
     GEO.stations.forEach(st => {
       const { x, y } = PX(st.lat, st.lon);
+      if (x < VB[0] || x > VB[0] + VB[2]) return;   // 확대 보기 밖의 역은 그리지 않는다
       const w = textW(st.id, F.st) + 44, h = 36;
-      const bx = st.pos === 'bl' ? x - w + 16 : x - 16;
+      let bx = st.pos === 'bl' ? x - w + 16 : x - 16;
+      // 이름표가 지도 가장자리에서 잘리지 않게 안쪽으로 당긴다
+      bx = Math.max(VB[0] + 6, Math.min(bx, VB[0] + VB[2] - w - 6));
       const by = st.pos === 'ar' ? y - h - 14 : y + 14;
-      s += `<g><rect class="stn" x="${bx}" y="${by}" width="${w}" height="${h}" rx="18"/>
+      const ly = st.pos === 'ar' ? by + h : by;
+      s += `<g><line class="stn-leader" x1="${x}" y1="${y}" x2="${bx + 18}" y2="${ly}"/><rect class="stn" x="${bx}" y="${by}" width="${w}" height="${h}" rx="18"/>
         <circle class="stn-badge" cx="${bx + 18}" cy="${by + 18}" r="13"/>
         <text class="stn-badge-lbl" x="${bx + 18}" y="${by + 22}" text-anchor="middle" font-size="${st.line.length > 1 ? 10 : 12}">${st.line}</text>
         <text class="stn-lbl" x="${bx + 36}" y="${by + 18 + F.st * 0.36}" font-size="${F.st}">${st.id}</text>
@@ -1086,11 +1093,13 @@
 
     $$('#mapView button').forEach(bt => { bt.onclick = () => { state.mapView = bt.dataset.view; renderMap(); }; });
     const live = d.live;
+    const full = live.realtime_parked > live.capacity ? ' (만차)' : '';
+    // 며칠 지난 스냅샷은 '지금'처럼 보이지 않게 지도 머리에 띄우지 않는다
     $('#mapLive').innerHTML = live.src === 'live'
-      ? `지금 <b>${nfmt(live.realtime_parked)}대</b> / ${nfmt(live.capacity)}대 주차 중`
+      ? `지금 <b>${nfmt(live.realtime_parked)}대</b> / ${nfmt(live.capacity)}대 주차 중${full}`
       : live.src === 'recent'
-      ? `${esc(hmOf(live.at))} 기준 <b>${nfmt(live.realtime_parked)}대</b> / ${nfmt(live.capacity)}대 주차`
-      : `${md(live.date)} 수집 <b>${nfmt(live.realtime_parked)}대</b> / ${nfmt(live.capacity)}대 주차`;
+      ? `${esc(hmOf(live.at))} 기준 <b>${nfmt(live.realtime_parked)}대</b> / ${nfmt(live.capacity)}대 주차${full}`
+      : '';
   }
 
   function lotsData() { return state.data.parking.lots; }
