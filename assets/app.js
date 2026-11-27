@@ -19,6 +19,10 @@
     wxLive: { status: 'loading', cur: null, hours: [], mode: null, at: null },
     persona: 'general',
     mapSel: { kind: 'venue', id: 'dome' },
+    mapMode: 'real',        // 'real' = 실지도(Leaflet), 'sketch' = 개략도(SVG). 실지도를 못 불러오면 sketch 로 바뀐다.
+    mapLayers: { gate: true, lot: true, venue: true, today: true, station: true, aed: true },
+    tile: 'base',           // 브이월드 인증키가 있을 때만 쓰는 배경지도 종류(base · sat)
+    dragLocked: true,       // 폰: 지도를 움직이지 않고 페이지가 먼저 스크롤되게 잠가 둔다
     faqQuery: '',
   };
 
@@ -275,6 +279,20 @@
       if (b.dataset.tabLink === tab || (tab === 'detail' && b.classList.contains('tab-btn') && b.dataset.tabLink === 'today')) b.setAttribute('aria-current', 'page');
       else b.removeAttribute('aria-current');
     });
+    if (tab === 'map') {
+      // 실지도는 '안전지도' 탭을 처음 열 때 내려받는다(첫 화면이 느려지지 않게).
+      const fresh = !LM;
+      if (state.mapMode === 'real' && !LM_FAIL) {
+        ensureRealMap().then(ok => {
+          if (!ok) { state.mapMode = 'sketch'; syncMapMode(); return; }
+          syncMapMode();
+          if (fresh) fitMapView();
+          renderRealMap();
+        });
+      } else {
+        syncMapMode();
+      }
+    }
     if (!opts.silent) {
       // 처음 열 때만 replace, 이후 이동은 push 해서 뒤로가기가 앞 화면으로 돌아가게 한다.
       if (opts.push && location.hash !== '#' + tab) history.pushState(null, '', '#' + tab);
@@ -981,6 +999,402 @@
     gates: GEO.gates.map(withXY),
   };
 
+  /* ─────────────────────────────── 실지도(Leaflet) + 브이월드(VWorld) 전환
+     · 키가 비어 있으면 OpenStreetMap(OSM) 타일, 키가 있으면 브이월드 기본지도(Base) /
+       위성지도(Satellite+Hybrid) 타일로 바뀐다. 키는 assets/map-config.js 한 곳에만 둔다.
+     · Leaflet 을 불러오지 못하면(오프라인·CDN 차단) 위 SVG 개략도를 그대로 쓴다.
+     · 기기 위치(GPS)는 쓰지 않는다. 지도는 공원 고정 좌표에서 시작한다. */
+  const MAPCFG = (() => {
+    const src = (typeof window !== 'undefined' && window.OLPARK_MAP_CONFIG) || {};
+    const key = String(src.vworldApiKey || '').trim();
+    const pref = String(src.provider || 'auto');
+    return { key, pref, provider: key && pref !== 'osm' ? 'vworld' : 'osm' };
+  })();
+  const OSM_TILE = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+  const VW_ROOT = 'https://api.vworld.kr/req/wmts/1.0.0/';
+  const VW_PATH = {
+    base: 'Base/{z}/{y}/{x}.png',
+    sat: 'Satellite/{z}/{y}/{x}.jpeg',
+    hyb: 'Hybrid/{z}/{y}/{x}.png',
+  };
+  const TILE_ATTR = {
+    osm: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> 기여자',
+    vw: '&copy; <a href="https://www.vworld.kr" target="_blank" rel="noopener">VWorld</a>',
+    vwSat: '위성영상 &copy; VWorld · 국토교통부',
+  };
+  // '공원 전체'·'공연장 주변'이 보여 줄 범위(남서·북동). 개략도의 두 보기와 같은 구역이다.
+  const MAP_BOUNDS = {
+    all: [[37.5118, 127.1128], [37.5249, 127.1318]],
+    zoom: [[37.5135, 127.1236], [37.5205, 127.1316]],   // 공연장 묶음 + 올림픽공원역(5·9호선)까지
+  };
+  const LEAF_CSS = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css';
+  const LEAF_JS = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';
+  const LEAF_SRI = {
+    css: 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=',
+    js: 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=',
+  };
+  const POPUP = { maxWidth: 260, minWidth: 180, autoPanPadding: [20, 20], className: 'ol-pop' };
+  const isPhone = () => vw() <= 860;
+
+  let LM = null;        // Leaflet 지도
+  let LMG = null;       // 표시 항목별 레이어 그룹
+  let LMT = [];         // 지금 붙어 있는 타일 레이어
+  let LM_P = null;      // Leaflet 불러오기 약속
+  let LM_FAIL = false;  // 불러오기 실패 → 개략도 유지
+  let TILE_ERR = 0;     // 타일 오류 누적(브이월드 점검 등)
+
+  // SVG 요소에는 hidden 속성이 없어(el.hidden = true 는 아무 일도 안 한다) 속성으로 바꾼다.
+  const setHidden = (el, on) => {
+    if (!el) return;
+    if (on) el.setAttribute('hidden', '');
+    else el.removeAttribute('hidden');
+  };
+
+  function mapMsg(text) {
+    const el = $('#mapMsg');
+    if (!el) return;
+    el.textContent = text || '';
+    setHidden(el, !text);
+  }
+
+  function loadLeaflet() {
+    if (window.L) return Promise.resolve(window.L);
+    if (LM_P) return LM_P;
+    LM_P = new Promise((resolve, reject) => {
+      const css = document.createElement('link');
+      css.rel = 'stylesheet';
+      css.href = LEAF_CSS;
+      css.integrity = LEAF_SRI.css;
+      css.crossOrigin = 'anonymous';
+      document.head.appendChild(css);
+      const js = document.createElement('script');
+      js.src = LEAF_JS;
+      js.integrity = LEAF_SRI.js;
+      js.crossOrigin = 'anonymous';
+      js.async = true;
+      const timer = setTimeout(() => reject(new Error('timeout')), 8000);
+      js.onload = () => { clearTimeout(timer); window.L ? resolve(window.L) : reject(new Error('missing')); };
+      js.onerror = () => { clearTimeout(timer); reject(new Error('network')); };
+      document.head.appendChild(js);
+    });
+    return LM_P;
+  }
+
+  async function ensureRealMap() {
+    if (LM) return true;
+    try {
+      await loadLeaflet();
+      buildRealMap();
+      LM_FAIL = false;
+      return !!LM;
+    } catch (e) {
+      LM_P = null;                 // 다음에 다시 누르면 새로 시도한다(연결이 돌아온 경우)
+      LM_FAIL = true;
+      mapMsg('실지도를 불러오지 못해 개략도로 보여드려요. 공연장·지하철역 위치는 개략도에서도 같아요.');
+      return false;
+    }
+  }
+
+  function buildRealMap() {
+    const L = window.L;
+    const box = $('#realMap');
+    if (!L || !box || LM) return;
+    setHidden(box, false);                // 크기를 재려면 잠깐 보여야 한다
+    LM = L.map(box, {
+      center: [37.5184, 127.1223],
+      zoom: 15,
+      minZoom: 13,
+      maxZoom: 19,
+      zoomControl: false,
+      scrollWheelZoom: false,             // 휠로 페이지를 내리다 지도가 확대되지 않게
+      dragging: !isPhone(),
+      touchZoom: true,
+      boxZoom: false,
+      attributionControl: true,
+      zoomSnap: 0.5,
+    });
+    L.control.zoom({ position: 'topleft' }).addTo(LM);
+    if (LM.attributionControl) LM.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
+    LMG = {
+      gate: L.layerGroup().addTo(LM),
+      lot: L.layerGroup().addTo(LM),
+      station: L.layerGroup().addTo(LM),
+      venue: L.layerGroup().addTo(LM),
+      aed: L.layerGroup().addTo(LM),
+    };
+    LM.on('moveend', queueLabelFix);
+    applyTiles();
+  }
+
+  function applyTiles() {
+    if (!LM) return;
+    const L = window.L;
+    LMT.forEach(t => LM.removeLayer(t));
+    LMT = [];
+    TILE_ERR = 0;
+    if (MAPCFG.provider === 'vworld') {
+      const root = VW_ROOT + encodeURIComponent(MAPCFG.key) + '/';
+      const base = { minZoom: 13, maxNativeZoom: 18, maxZoom: 19 };
+      if (state.tile === 'sat') {
+        LMT.push(L.tileLayer(root + VW_PATH.sat, Object.assign({ attribution: TILE_ATTR.vwSat }, base)));
+        LMT.push(L.tileLayer(root + VW_PATH.hyb, Object.assign({ attribution: '' }, base)));
+      } else {
+        LMT.push(L.tileLayer(root + VW_PATH.base, Object.assign({ attribution: TILE_ATTR.vw }, base)));
+      }
+    } else {
+      LMT.push(L.tileLayer(OSM_TILE, { maxNativeZoom: 19, maxZoom: 19, attribution: TILE_ATTR.osm }));
+    }
+    // 타일 오류는 레이어에서 올라온다(지도에는 전달되지 않음). 여러 장이 한꺼번에 실패하면 안내를 띄운다.
+    LMT.forEach(t => {
+      t.on('tileerror', () => {
+        TILE_ERR += 1;
+        if (TILE_ERR === 4) mapMsg(MAPCFG.provider === 'vworld'
+          ? '브이월드 지도를 불러오지 못했어요(점검 중일 수 있어요). 잠시 뒤 다시 열거나 ‘개략도’로 보세요.'
+          : '지도 배경을 불러오지 못했어요. ‘개략도’로 보시면 위치를 그대로 볼 수 있어요.');
+      });
+      t.on('tileload', () => { if (TILE_ERR >= 4) { TILE_ERR = 0; mapMsg(''); } });
+      t.addTo(LM);
+    });
+  }
+
+  const mkIcon = (cls, html) => window.L.divIcon({ className: 'mk ' + cls, html, iconSize: null, iconAnchor: null });
+
+  // 이름표의 '원래 자리'(왼쪽/오른쪽)를 클래스로 기억해 두고, 그릴 때마다 그 자리에서 다시 계산한다.
+  const tagSide = preferLeft => (preferLeft ? ' mk-l' : '');
+
+  // 이름표가 지도 밖으로 잘리거나 서로 겹치면 반대쪽으로 뒤집는다(마커를 그린 뒤·지도를 옮긴 뒤).
+  function fixLabelEdges() {
+    if (!LM) return;
+    const box = LM.getContainer().getBoundingClientRect();
+    const rank = el => (el.classList.contains('mk-venue') ? 0 : el.classList.contains('mk-lot') ? 1 : el.classList.contains('mk-stn') ? 2 : 3);
+    const els = $$('#realMap .mk').sort((a, b) => rank(a) - rank(b));   // 공연장 이름을 먼저 자리 잡게
+    const placed = [];
+    const overlap = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 6
+      && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 5;
+    const hits = r => placed.some(p => overlap(p, r));
+    const inside = r => r.left >= box.left - 1 && r.right <= box.right + 1 && r.top >= box.top - 1 && r.bottom <= box.bottom + 1;
+    const natural = el => el.classList.toggle('is-left', el.classList.contains('mk-l'));
+    els.forEach(el => {
+      const tag = el.querySelector('.mk-tag');
+      if (!tag) return;
+      const dot = el.getBoundingClientRect();            // 아이콘 자체는 0크기 → 실제 좌표의 화면 위치
+      const outside = dot.left < box.left - 2 || dot.left > box.right + 2 || dot.top < box.top - 2 || dot.top > box.bottom + 2;
+      tag.style.visibility = outside ? 'hidden' : '';
+      if (outside) return;
+      natural(el);                                       // 늘 원래 자리에서 다시 계산
+      const rA = tag.getBoundingClientRect();
+      el.classList.toggle('is-left');
+      const rB = tag.getBoundingClientRect();
+      // 지도 안에 들어오는 쪽을 먼저 보고, 그다음 겹침이 적은 쪽을 고른다.
+      const score = r => (inside(r) ? 2 : 0) + (hits(r) ? 0 : 1);
+      let r;
+      if (score(rB) > score(rA)) r = rB;
+      else { el.classList.toggle('is-left'); r = rA; }
+      placed.push(r);
+    });
+  }
+  const queueLabelFix = () => requestAnimationFrame(() => { fixLabelEdges(); });
+
+  function selectable(m, kind, id) {
+    m.on('add', () => { const el = m.getElement(); if (el) { el.dataset.kind = kind; el.dataset.id = id; } });
+    m.on('click', () => {
+      state.mapSel = { kind, id };
+      renderDetail();
+      syncMapSel();
+    });
+  }
+
+  function venuePopup(v) {
+    const info = state.data.venues.find(x => x.key === v.key) || {};
+    const shows = showsOn(state.dateKey).filter(s => s.ev.venue_key === v.key);
+    return `<b>${esc(info.name || v.id)}</b>`
+      + `<p class="pp-sub">${esc(info.alias || '')}${info.seats ? ' · ' + nfmt(info.seats) + '석' : ''}</p>`
+      + '<ul>'
+      + `<li><em>주차</em><span>${esc(info.nearest_parking || '안내 없음')}</span></li>`
+      + `<li><em>진입</em><span>${esc((info.gates || []).join(' · ') || '안내 없음')}</span></li>`
+      + (shows.length ? `<li><em>공연</em><span>${esc(shows.map(s => s.start).join(' · '))}</span></li>` : '')
+      + '</ul>';
+  }
+
+  function lotPopup(id) {
+    const cap = lotCapacity(id);
+    const venue = venueForLot(id);
+    const vData = venue ? state.data.venues.find(x => x.key === venue.key) : null;
+    const gate = gateForLot(id);
+    return `<b>${esc(id)} 주차장</b>`
+      + `<p class="pp-sub">${esc(vData ? vData.name + ' 인접' : (lotFacilities(id)[0] || '공원 내 주차장'))}</p>`
+      + '<ul>'
+      + `<li><em>정원</em><span>${cap ? nfmt(cap) + '면' : '규모 미공개'}</span></li>`
+      + `<li><em>진입</em><span>${esc(gate ? gate.id : '남2문')} 방면</span></li>`
+      + '</ul>';
+  }
+
+  function gatePopup(id) {
+    const vs = state.data.venues.filter(v => (v.gates || []).includes(id)).map(v => v.name);
+    return `<b>${esc(id)}</b>`
+      + `<p class="pp-sub">${vs.length ? '이 문에서 가까운 공연장' : '공원 출입문'}</p>`
+      + (vs.length ? `<ul><li><span>${esc(vs.join(' · '))}</span></li></ul>` : '');
+  }
+
+  function stationPopup(st) {
+    const extra = st.id === '올림픽공원역' ? '3번 출구로 나와 공원까지 걸어서 약 10분' : '공원 인근 지하철역';
+    return `<b>${esc(st.id)}역</b><p class="pp-sub">${esc(st.line)}호선 · ${esc(extra)}</p>`;
+  }
+
+  function drawAedMarkers() {
+    const L = window.L;
+    const groups = new Map();
+    state.aed.items.filter(it => /한국체육산업개발/.test(it.org || '')).forEach(it => {
+      const k = `${Number(it.lat).toFixed(5)},${Number(it.lon).toFixed(5)}`;
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(it);
+    });
+    groups.forEach(list => {
+      const it = list[0];
+      const m = L.marker([it.lat, it.lon], {
+        icon: mkIcon('mk-aed', '<span class="mk-aedb" aria-hidden="true">+</span>'),
+        alt: '자동심장충격기(AED)',
+        title: 'AED',
+        zIndexOffset: -200,
+      });
+      const rows = list.slice(0, 4).map(x => `<li><span>${esc(String(x.place || '').replace(/\s+/g, ' '))}</span></li>`).join('');
+      m.bindPopup(`<b>AED ${list.length > 1 ? list.length + '대' : ''}</b>`
+        + `<p class="pp-sub">${esc(it.org || '')}</p>`
+        + `<ul>${rows}</ul>`
+        + (list.length > 4 ? `<p class="pp-sub">외 ${list.length - 4}대</p>` : '')
+        + '<p class="pp-sub">쓰러진 사람을 보면 119 신고가 먼저예요.</p>', POPUP);
+      m.addTo(LMG.aed);
+    });
+  }
+
+  function drawMarkers() {
+    if (!LM) return;
+    const L = window.L;
+    Object.values(LMG).forEach(g => g.clearLayers());
+    const lay = state.mapLayers;
+
+    if (lay.station) GEO.stations.forEach(st => {
+      const m = L.marker([st.lat, st.lon], {
+        icon: mkIcon('mk-stn' + tagSide(false), `<span class="mk-pt"></span><span class="mk-tag"><i class="mk-line">${esc(st.line)}</i>${esc(st.id)}</span>`),
+        alt: `${st.id}역`, title: `${st.id}역`,
+        zIndexOffset: -300,          // 공연장·주차장 이름표가 역 이름표 위에 오게
+      });
+      m.bindPopup(stationPopup(st), POPUP);
+      m.addTo(LMG.station);
+    });
+
+    if (lay.gate) MAP.gates.filter(g => !g.est).forEach(g => {
+      const m = L.marker([g.lat, g.lon], {
+        icon: mkIcon('mk-gate' + tagSide(false), `<span class="mk-pt"></span><span class="mk-tag">${esc(g.id)}</span>`),
+        alt: g.id, title: g.id,
+        zIndexOffset: -350,
+      });
+      m.bindPopup(gatePopup(g.id), POPUP);
+      m.addTo(LMG.gate);
+    });
+
+    if (lay.lot) MAP.lots.filter(l => !l.est).forEach(l => {
+      const m = L.marker([l.lat, l.lon], {
+        icon: mkIcon('mk-lot' + tagSide(false), `<span class="mk-pt"></span><span class="mk-tag">${esc(l.id)}</span>`),
+        alt: `${l.id} 주차장`, title: `${l.id} 주차장`,
+        zIndexOffset: -100,
+      });
+      m.bindPopup(lotPopup(l.id), POPUP);
+      selectable(m, 'lot', l.id);
+      m.addTo(LMG.lot);
+    });
+
+    if (lay.venue) MAP.venues.filter(v => !v.est).forEach(v => {
+      const main = !!lay.today && isMainVenue(v.key);
+      // 개략도에서 쓰던 이름표 오프셋(ly)을 살짝만 써서 붙어 있는 공연장 이름이 겹치지 않게 한다.
+      const dy = Math.round((v.ly || 0) / 4);
+      const m = L.marker([v.lat, v.lon], {
+        icon: mkIcon('mk-venue' + (main ? ' is-main' : '') + tagSide(v.lx < 0),
+          `<span class="mk-pt"></span><span class="mk-tag" style="margin-top:${dy}px">${esc(v.id)}</span>`),
+        alt: `${v.id} 공연장`, title: `${v.id} 공연장`,
+        zIndexOffset: main ? 400 : 0,
+      });
+      m.bindPopup(venuePopup(v), POPUP);
+      selectable(m, 'venue', v.key);
+      m.addTo(LMG.venue);
+    });
+
+    if (lay.aed && state.aed) drawAedMarkers();
+    syncMapSel();
+    queueLabelFix();
+  }
+
+  function syncMapSel() {
+    if (!LM) return;
+    const sel = state.mapSel || {};
+    $$('#realMap [data-kind]').forEach(el => {
+      el.classList.toggle('is-sel', el.dataset.kind === sel.kind && el.dataset.id === sel.id);
+    });
+  }
+
+  function syncTileUI() {
+    const vworld = MAPCFG.provider === 'vworld';
+    const t = $('#mapTile');
+    if (!t) return;
+    setHidden(t, !vworld);
+    $$('#mapTile button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tile === state.tile)));
+  }
+
+  function syncMapCredit() {
+    const el = $('#mapCredit');
+    if (!el) return;
+    const real = state.mapMode === 'real' && !!LM;
+    if (!real) { el.textContent = '개략도 — OpenStreetMap 좌표를 직접 그린 약도예요.'; return; }
+    if (MAPCFG.provider === 'vworld') {
+      el.textContent = state.tile === 'sat'
+        ? '지도 배경 브이월드 위성지도(Satellite+Hybrid) · © VWorld, 국토교통부'
+        : '지도 배경 브이월드 기본지도(Base) · © VWorld';
+    } else {
+      el.textContent = '지도 배경 OpenStreetMap · © OpenStreetMap 기여자';
+    }
+  }
+
+  function applyDrag() {
+    const b = $('#mapHandle');
+    if (!LM) return;
+    const locked = isPhone() ? !!state.dragLocked : false;
+    if (locked) LM.dragging.disable(); else LM.dragging.enable();
+    if (!b) return;
+    setHidden(b, !isPhone());
+    b.setAttribute('aria-pressed', String(isPhone() && !locked));
+    b.textContent = locked ? '지도 움직이기' : '지도 고정';
+  }
+
+  function syncMapMode() {
+    const real = state.mapMode === 'real' && !!LM;
+    const box = $('#realMap');
+    const svg = $('#parkMap');
+    setHidden(box, !real);
+    setHidden(svg, real);
+    $$('#mapMode button').forEach(b => {
+      b.setAttribute('aria-pressed', String(b.dataset.mode === state.mapMode));
+      if (b.dataset.mode === 'real') b.setAttribute('aria-disabled', String(LM_FAIL));
+    });
+    syncTileUI();
+    syncMapCredit();
+    applyDrag();
+    if (LM && real) LM.invalidateSize();
+  }
+
+  function fitMapView(animate) {
+    if (!LM) return;
+    const b = state.mapView === 'zoom' ? MAP_BOUNDS.zoom : MAP_BOUNDS.all;
+    LM.fitBounds(b, { padding: [16, 16], maxZoom: 17, animate: !!animate });
+    queueLabelFix();
+  }
+
+  function renderRealMap() {
+    if (!LM) return;
+    LM.invalidateSize();
+    drawMarkers();
+    syncMapMode();
+  }
+
   const isMainVenue = key => venueForDate(state.dateKey).key === key;
   const textW = (t, fs) => [...t].reduce((w, c) => w + (/[가-힣]/.test(c) ? fs : c === ' ' ? fs * 0.3 : fs * 0.62), 0);
 
@@ -1016,7 +1430,7 @@
     });
 
     // 지하철역: 점은 실제 역 위치, 이름표는 pos(br 오른쪽 아래 · ar 오른쪽 위 · bl 왼쪽 아래)
-    GEO.stations.forEach(st => {
+    if (state.mapLayers.station) GEO.stations.forEach(st => {
       const { x, y } = PX(st.lat, st.lon);
       if (x < VB[0] || x > VB[0] + VB[2]) return;   // 확대 보기 밖의 역은 그리지 않는다
       const w = textW(st.id, F.st) + 44, h = 36;
@@ -1033,7 +1447,7 @@
     });
 
     // 출입문 (위치가 확인된 것만 그린다)
-    MAP.gates.filter(g => !g.est).forEach(g => {
+    if (state.mapLayers.gate) MAP.gates.filter(g => !g.est).forEach(g => {
       s += `<circle class="gate-dot" cx="${g.x}" cy="${g.y}" r="7"/>`;
       const anchor = g.ls === 'e' ? 'start' : g.ls === 'w' ? 'end' : 'middle';
       const dx = g.ls === 'e' ? 12 : g.ls === 'w' ? -12 : 0;
@@ -1042,7 +1456,7 @@
     });
 
     // 주차장
-    MAP.lots.filter(l => !l.est).forEach(l => {
+    if (state.mapLayers.lot) MAP.lots.filter(l => !l.est).forEach(l => {
       const on = sel.kind === 'lot' && sel.id === l.id;
       const w = textW(l.id, F.l) + 20, h = F.l + 13;
       s += `<g class="pin${on ? ' is-sel' : ''}" data-kind="lot" data-id="${l.id}" tabindex="0" role="button" aria-label="${l.id} 주차장 정보">
@@ -1053,9 +1467,9 @@
     });
 
     // 공연장: 실제 위치에 점, 이름표는 옆으로 빼고 선으로 잇는다
-    MAP.venues.filter(v => !v.est).forEach(v => {
+    if (state.mapLayers.venue) MAP.venues.filter(v => !v.est).forEach(v => {
       const on = sel.kind === 'venue' && sel.id === v.key;
-      const main = isMainVenue(v.key);
+      const main = !!state.mapLayers.today && isMainVenue(v.key);
       const label = v.id;
       const w = textW(label, F.v) + 24, h = F.v + 17;
       const k = big ? 1.12 : 1;
@@ -1068,6 +1482,19 @@
         <text class="venue-lbl" x="${cx}" y="${cy + F.v * 0.36}" text-anchor="middle" font-size="${F.v}">${label}</text>
       </g>`;
     });
+
+    // AED: 국립중앙의료원 등록 좌표 가운데 공원 안(한국체육산업개발 등록분). 같은 좌표는 한 점으로 묶는다.
+    if (state.mapLayers.aed && state.aed) {
+      const seen = new Set();
+      state.aed.items.filter(it => /한국체육산업개발/.test(it.org || '')).forEach(it => {
+        const k = `${Number(it.lat).toFixed(5)},${Number(it.lon).toFixed(5)}`;
+        if (seen.has(k)) return;
+        seen.add(k);
+        const { x, y } = PX(it.lat, it.lon);
+        if (x < VB[0] || x > VB[0] + VB[2] || y < VB[1] || y > VB[1] + VB[3]) return;
+        s += `<g class="aed-dot" aria-hidden="true"><circle cx="${x}" cy="${y}" r="8"/><path d="M${x - 4} ${y}h8M${x} ${y - 4}v8"/></g>`;
+      });
+    }
 
     // 방위: 가장자리 동서남북
     const [vx, vy, vw2, vh] = VB;
@@ -1091,7 +1518,7 @@
       });
     });
 
-    $$('#mapView button').forEach(bt => { bt.onclick = () => { state.mapView = bt.dataset.view; renderMap(); }; });
+    $$('#mapView button').forEach(bt => { bt.onclick = () => { state.mapView = bt.dataset.view; renderMap(); fitMapView(); }; });
     const live = d.live;
     const full = live.realtime_parked > live.capacity ? ' (만차)' : '';
     // 며칠 지난 스냅샷은 '지금'처럼 보이지 않게 지도 머리에 띄우지 않는다
@@ -1100,6 +1527,8 @@
       : live.src === 'recent'
       ? `${esc(hmOf(live.at))} 기준 <b>${nfmt(live.realtime_parked)}대</b> / ${nfmt(live.capacity)}대 주차${full}`
       : '';
+
+    renderRealMap();   // 실지도가 떠 있으면 표시(마커)도 같은 필터·같은 '오늘 공연장'으로 다시 그린다
   }
 
   function lotsData() { return state.data.parking.lots; }
@@ -1735,6 +2164,7 @@
       if (!Array.isArray(a.items) || !a.items.length) return;
       state.aed = a;
       renderAed();
+      if (state.mapLayers.aed) renderMap();   // 지도에도 AED 점·표시를 그린다
     } catch (e) { /* 카드 숨김 유지 */ }
   }
 
@@ -1824,6 +2254,52 @@
     });
     // 화면이 넓어져 요약 줄이 사라지면 열린 시트를 닫는다.
     addEventListener('resize', () => { if (sheetEl && !sumVisible()) closeSheet(false); });
+    // 지도: 실지도 ↔ 개략도 · 배경지도(브이월드 키가 있을 때) · 표시 항목 · 폰에서 지도 움직임 잠금
+    $('#mapMode').addEventListener('click', async e => {
+      const b = e.target.closest('button[data-mode]');
+      if (!b) return;
+      if (b.dataset.mode === 'real') {
+        const fresh = !LM;
+        const ok = await ensureRealMap();
+        if (!ok) {
+          state.mapMode = 'sketch';
+          syncMapMode();
+          mapMsg('이 환경에서는 실지도를 불러올 수 없어 개략도로 보여드려요.');
+          return;
+        }
+        state.mapMode = 'real';
+        syncMapMode();
+        if (fresh) fitMapView();
+        renderRealMap();
+        mapMsg('');
+      } else {
+        state.mapMode = 'sketch';
+        syncMapMode();
+      }
+      refocus(`#mapMode [data-mode="${state.mapMode}"]`);
+    });
+    $('#mapTile').addEventListener('click', e => {
+      const b = e.target.closest('button[data-tile]');
+      if (!b || MAPCFG.provider !== 'vworld') return;
+      state.tile = b.dataset.tile;
+      applyTiles();
+      syncTileUI();
+      syncMapCredit();
+    });
+    $('#mapFilters').addEventListener('click', e => {
+      const b = e.target.closest('button[data-layer]');
+      if (!b) return;
+      const k = b.dataset.layer;
+      state.mapLayers[k] = !state.mapLayers[k];
+      b.setAttribute('aria-pressed', String(state.mapLayers[k]));
+      renderMap();
+      refocus(`#mapFilters [data-layer="${k}"]`);
+    });
+    $('#mapHandle').addEventListener('click', () => {
+      state.dragLocked = !state.dragLocked;
+      applyDrag();
+    });
+    addEventListener('resize', () => { if (LM) { LM.invalidateSize(); applyDrag(); } });
     $('#wxChip').addEventListener('click', e => {
       e.preventDefault();
       if (sumVisible()) { openSheet('wxCard', e.currentTarget); return; }
