@@ -1181,16 +1181,21 @@
       const outside = dot.left < box.left - 2 || dot.left > box.right + 2 || dot.top < box.top - 2 || dot.top > box.bottom + 2;
       tag.style.visibility = outside ? 'hidden' : '';
       if (outside) return;
-      natural(el);                                       // 늘 원래 자리에서 다시 계산
-      const rA = tag.getBoundingClientRect();
-      el.classList.toggle('is-left');
-      const rB = tag.getBoundingClientRect();
-      // 지도 안에 들어오는 쪽을 먼저 보고, 그다음 겹침이 적은 쪽을 고른다.
-      const score = r => (inside(r) ? 2 : 0) + (hits(r) ? 0 : 1);
-      let r;
-      if (score(rB) > score(rA)) r = rB;
-      else { el.classList.toggle('is-left'); r = rA; }
-      placed.push(r);
+      // 왼쪽/오른쪽 × 위/아래(0·-24·+24) 중 '지도 안에 들어오고 덜 겹치는' 자리를 고른다.
+      const natLeft = el.classList.contains('mk-l');
+      const base = Number(tag.dataset.dy || 0);
+      const cands = [];
+      [natLeft, !natLeft].forEach(left => [0, -24, 24].forEach(dy => {
+        el.classList.toggle('is-left', left);
+        tag.style.marginTop = (base + dy) + 'px';
+        const r = tag.getBoundingClientRect();
+        cands.push({ left, dy, r, s: (inside(r) ? 2 : 0) + (hits(r) ? 0 : 1) });
+      }));
+      let best = cands[0];
+      cands.forEach(c => { if (c.s > best.s) best = c; });
+      el.classList.toggle('is-left', best.left);
+      tag.style.marginTop = (base + best.dy) + 'px';
+      placed.push(best.r);
     });
   }
   const queueLabelFix = () => requestAnimationFrame(() => { fixLabelEdges(); });
@@ -1310,7 +1315,7 @@
       const dy = Math.round((v.ly || 0) / 4);
       const m = L.marker([v.lat, v.lon], {
         icon: mkIcon('mk-venue' + (main ? ' is-main' : '') + tagSide(v.lx < 0),
-          `<span class="mk-pt"></span><span class="mk-tag" style="margin-top:${dy}px">${esc(v.id)}</span>`),
+          `<span class="mk-pt"></span><span class="mk-tag" data-dy="${dy}" style="margin-top:${dy}px">${esc(v.id)}</span>`),
         alt: `${v.id} 공연장`, title: `${v.id} 공연장`,
         zIndexOffset: main ? 400 : 0,
       });
