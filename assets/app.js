@@ -1004,11 +1004,21 @@
        위성지도(Satellite+Hybrid) 타일로 바뀐다. 키는 assets/map-config.js 한 곳에만 둔다.
      · Leaflet 을 불러오지 못하면(오프라인·CDN 차단) 위 SVG 개략도를 그대로 쓴다.
      · 기기 위치(GPS)는 쓰지 않는다. 지도는 공원 고정 좌표에서 시작한다. */
+  // 배경지도 제공처는 세 가지이고 서로 다른 서비스다. 키도 서로 바꿔 쓸 수 없다.
+  //  · 'vworld' 브이월드(국토교통부 공간정보 오픈플랫폼, api.vworld.kr) — vworldApiKey
+  //  · 'ngii'   국토지리정보원 국토정보플랫폼 바로e맵(map.ngii.go.kr, EPSG:5179) — ngiiApiKey
+  //  · 'osm'    OpenStreetMap(키 없음, 최종 폴백)
+  // provider 'auto' 는 브이월드 키 → 국토정보플랫폼 키 → OSM 순으로 고른다.
   const MAPCFG = (() => {
     const src = (typeof window !== 'undefined' && window.OLPARK_MAP_CONFIG) || {};
     const key = String(src.vworldApiKey || '').trim();
+    const ngiiKey = String(src.ngiiApiKey || '').trim();
     const pref = String(src.provider || 'auto');
-    return { key, pref, provider: key && pref !== 'osm' ? 'vworld' : 'osm' };
+    let provider = 'osm';
+    if (pref === 'vworld') provider = key ? 'vworld' : 'osm';
+    else if (pref === 'ngii') provider = ngiiKey ? 'ngii' : 'osm';
+    else if (pref !== 'osm') provider = key ? 'vworld' : (ngiiKey ? 'ngii' : 'osm');
+    return { key, ngiiKey, pref, provider };
   })();
   const OSM_TILE = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
   const VW_ROOT = 'https://api.vworld.kr/req/wmts/1.0.0/';
@@ -1017,7 +1027,21 @@
     sat: 'Satellite/{z}/{y}/{x}.jpeg',
     hyb: 'Hybrid/{z}/{y}/{x}.png',
   };
+  // 국토정보플랫폼 바로e맵 WMTS(EPSG:5179, 타일 256px, 왼쪽 위 원점). 레벨 L05~L18 = Leaflet zoom 0~13.
+  const NGII = {
+    tile: 'https://map.ngii.go.kr/openapi/Gettile.do?apikey={key}&service=WMTS&request=GetTile&version=1.0.0'
+      + '&layer=korean_map&style=korean&format=image/png&tilematrixset=korean&tilematrix=L{lv}&tilerow={y}&tilecol={x}',
+    def: '+proj=tmerc +lat_0=38 +lon_0=127.5 +k=0.9996 +x_0=1000000 +y_0=2000000 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs',
+    origin: [-200000.0, 4000000.0],
+    resolutions: [2088.96, 1044.48, 522.24, 261.12, 130.56, 65.28, 32.64, 16.32, 8.16, 4.08, 2.04, 1.02, 0.51, 0.255],
+    zoom: { min: 7, start: 9, max: 13 },   // 16.32m(공원 전체) · 4.08m(OSM 15 정도) · 0.255m
+  };
+  const PROJ_JS = [
+    { src: 'https://cdn.jsdelivr.net/npm/proj4@2.9.2/dist/proj4.js', sri: 'sha384-ya9rOV6flD2e7foN1ut7/l/2s6X6qzHni8jM2di15mILoBTx+nT9/u/FGLOcNFQG' },
+    { src: 'https://cdn.jsdelivr.net/npm/proj4leaflet@1.0.2/src/proj4leaflet.js', sri: 'sha384-aDnBHDK9AhLbrYhThBxEVMriFbix8Sz2059IlD3HbZhz7+WNmz+pSkOcI7MY72cE' },
+  ];
   const TILE_ATTR = {
+    ngii: '&copy; <a href="https://map.ngii.go.kr" target="_blank" rel="noopener">국토지리정보원 국토정보플랫폼</a>',
     osm: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> 기여자',
     vw: '&copy; <a href="https://www.vworld.kr" target="_blank" rel="noopener">VWorld</a>',
     vwSat: '위성영상 &copy; VWorld · 국토교통부',
@@ -1042,7 +1066,8 @@
   let LM_P = null;      // Leaflet 불러오기 약속
   let LM_FAIL = false;  // 불러오기 실패 → 개략도 유지
   let TILE_ERR = 0;     // 타일 오류 누적(브이월드 점검 등)
-  let VW_OK = false;    // 브이월드 타일이 한 장이라도 떴는지(키 승인 대기·도메인 불일치·점검이면 계속 false)
+  let VW_OK = false;    // 키가 필요한 배경지도(브이월드·국토정보플랫폼) 타일이 한 장이라도 떴는지
+                        // (키 승인 대기·등록 도메인 불일치·점검이면 계속 false → OSM 으로 전환)
 
   // SVG 요소에는 hidden 속성이 없어(el.hidden = true 는 아무 일도 안 한다) 속성으로 바꾼다.
   const setHidden = (el, on) => {
@@ -1081,10 +1106,34 @@
     return LM_P;
   }
 
+  // 국토정보플랫폼(EPSG:5179)은 Leaflet 기본 좌표계가 아니라 proj4 + Proj4Leaflet 이 더 필요하다.
+  function loadScript(src, sri) {
+    return new Promise((resolve, reject) => {
+      const js = document.createElement('script');
+      js.src = src;
+      js.integrity = sri;
+      js.crossOrigin = 'anonymous';
+      js.async = false;
+      const timer = setTimeout(() => reject(new Error('timeout')), 8000);
+      js.onload = () => { clearTimeout(timer); resolve(); };
+      js.onerror = () => { clearTimeout(timer); reject(new Error('network')); };
+      document.head.appendChild(js);
+    });
+  }
+  async function loadProj() {
+    if (window.proj4 && window.L && window.L.Proj) return;
+    for (const f of PROJ_JS) await loadScript(f.src, f.sri);
+    if (!(window.proj4 && window.L.Proj)) throw new Error('missing');
+  }
+
   async function ensureRealMap() {
     if (LM) return true;
     try {
       await loadLeaflet();
+      if (MAPCFG.provider === 'ngii') {
+        try { await loadProj(); }
+        catch (e) { MAPCFG.provider = 'osm'; }   // 좌표 변환 도구를 못 받으면 OSM 으로
+      }
       buildRealMap();
       LM_FAIL = false;
       return !!LM;
@@ -1101,11 +1150,13 @@
     const box = $('#realMap');
     if (!L || !box || LM) return;
     setHidden(box, false);                // 크기를 재려면 잠깐 보여야 한다
+    const ngii = MAPCFG.provider === 'ngii';
     LM = L.map(box, {
+      crs: ngii ? new L.Proj.CRS('EPSG:5179', NGII.def, { origin: NGII.origin, resolutions: NGII.resolutions }) : L.CRS.EPSG3857,
       center: [37.5184, 127.1223],
-      zoom: 15,
-      minZoom: 13,
-      maxZoom: 19,
+      zoom: ngii ? NGII.zoom.start : 15,
+      minZoom: ngii ? NGII.zoom.min : 13,
+      maxZoom: ngii ? NGII.zoom.max : 19,
       zoomControl: false,
       scrollWheelZoom: false,             // 휠로 페이지를 내리다 지도가 확대되지 않게
       dragging: !isPhone(),
@@ -1142,6 +1193,13 @@
       } else {
         LMT.push(L.tileLayer(root + VW_PATH.base, Object.assign({ attribution: TILE_ATTR.vw }, base)));
       }
+    } else if (MAPCFG.provider === 'ngii') {
+      LMT.push(L.tileLayer(NGII.tile, {
+        key: encodeURIComponent(MAPCFG.ngiiKey),
+        lv: d => String(d.z + 5).padStart(2, '0'),
+        minZoom: NGII.zoom.min, maxZoom: NGII.zoom.max, maxNativeZoom: NGII.zoom.max,
+        attribution: TILE_ATTR.ngii,
+      }));
     } else {
       LMT.push(L.tileLayer(OSM_TILE, { maxNativeZoom: 19, maxZoom: 19, attribution: TILE_ATTR.osm }));
     }
@@ -1150,14 +1208,16 @@
       t.on('tileerror', () => {
         TILE_ERR += 1;
         if (TILE_ERR !== 4) return;
-        // 브이월드 타일이 처음부터 한 장도 안 뜨면(키 승인 전·등록 도메인 불일치·점검) OSM 으로 자동 전환한다.
-        if (MAPCFG.provider === 'vworld' && !VW_OK) {
+        // 키가 필요한 배경지도가 처음부터 한 장도 안 뜨면(키 승인 전·등록 도메인 불일치·점검) OSM 으로 자동 전환한다.
+        if ((MAPCFG.provider === 'vworld' || MAPCFG.provider === 'ngii') && !VW_OK) {
+          const was = MAPCFG.provider;
           MAPCFG.provider = 'osm';
-          if (window.console) console.warn('[olpark] 브이월드 타일 실패 → OpenStreetMap 으로 전환');
-          applyTiles();
-          syncTileUI();
-          syncMapCredit();
-          mapMsg('브이월드 지도를 불러오지 못해 OpenStreetMap 지도로 보여드려요.');
+          if (window.console) console.warn('[olpark] ' + was + ' 타일 실패 → OpenStreetMap 으로 전환');
+          const after = () => { syncTileUI(); syncMapCredit(); };
+          // 국토정보플랫폼은 좌표계(EPSG:5179 → 3857)가 달라 지도를 새로 만든다(이벤트 처리가 끝난 뒤에).
+          if (was === 'ngii') setTimeout(() => { rebuildRealMap(); after(); }, 0);
+          else { applyTiles(); after(); }
+          mapMsg((was === 'ngii' ? '국토정보플랫폼' : '브이월드') + ' 지도를 불러오지 못해 OpenStreetMap 지도로 보여드려요.');
           return;
         }
         mapMsg(MAPCFG.provider === 'vworld'
@@ -1165,11 +1225,21 @@
           : '지도 배경을 불러오지 못했어요. ‘개략도’로 보시면 위치를 그대로 볼 수 있어요.');
       });
       t.on('tileload', () => {
-        if (MAPCFG.provider === 'vworld') VW_OK = true;
+        if (MAPCFG.provider === 'vworld' || MAPCFG.provider === 'ngii') VW_OK = true;
         if (TILE_ERR >= 4) { TILE_ERR = 0; mapMsg(''); }
       });
       t.addTo(LM);
     });
+  }
+
+  function rebuildRealMap() {
+    if (!LM) return;
+    LM.remove();
+    LM = null;
+    LMT = [];
+    buildRealMap();
+    fitMapView();
+    renderRealMap();
   }
 
   const mkIcon = (cls, html) => window.L.divIcon({ className: 'mk ' + cls, html, iconSize: null, iconAnchor: null });
@@ -1369,6 +1439,8 @@
       el.textContent = state.tile === 'sat'
         ? '지도 배경 브이월드 위성지도(Satellite+Hybrid) · © VWorld, 국토교통부'
         : '지도 배경 브이월드 기본지도(Base) · © VWorld';
+    } else if (MAPCFG.provider === 'ngii') {
+      el.textContent = '지도 배경 국토지리정보원 국토정보플랫폼 바로e맵 · © 국토지리정보원';
     } else {
       el.textContent = '지도 배경 OpenStreetMap · © OpenStreetMap 기여자';
     }
