@@ -1042,6 +1042,7 @@
   let LM_P = null;      // Leaflet 불러오기 약속
   let LM_FAIL = false;  // 불러오기 실패 → 개략도 유지
   let TILE_ERR = 0;     // 타일 오류 누적(브이월드 점검 등)
+  let VW_OK = false;    // 브이월드 타일이 한 장이라도 떴는지(키 승인 대기·도메인 불일치·점검이면 계속 false)
 
   // SVG 요소에는 hidden 속성이 없어(el.hidden = true 는 아무 일도 안 한다) 속성으로 바꾼다.
   const setHidden = (el, on) => {
@@ -1148,11 +1149,25 @@
     LMT.forEach(t => {
       t.on('tileerror', () => {
         TILE_ERR += 1;
-        if (TILE_ERR === 4) mapMsg(MAPCFG.provider === 'vworld'
+        if (TILE_ERR !== 4) return;
+        // 브이월드 타일이 처음부터 한 장도 안 뜨면(키 승인 전·등록 도메인 불일치·점검) OSM 으로 자동 전환한다.
+        if (MAPCFG.provider === 'vworld' && !VW_OK) {
+          MAPCFG.provider = 'osm';
+          if (window.console) console.warn('[olpark] 브이월드 타일 실패 → OpenStreetMap 으로 전환');
+          applyTiles();
+          syncTileUI();
+          syncMapCredit();
+          mapMsg('브이월드 지도를 불러오지 못해 OpenStreetMap 지도로 보여드려요.');
+          return;
+        }
+        mapMsg(MAPCFG.provider === 'vworld'
           ? '브이월드 지도를 불러오지 못했어요(점검 중일 수 있어요). 잠시 뒤 다시 열거나 ‘개략도’로 보세요.'
           : '지도 배경을 불러오지 못했어요. ‘개략도’로 보시면 위치를 그대로 볼 수 있어요.');
       });
-      t.on('tileload', () => { if (TILE_ERR >= 4) { TILE_ERR = 0; mapMsg(''); } });
+      t.on('tileload', () => {
+        if (MAPCFG.provider === 'vworld') VW_OK = true;
+        if (TILE_ERR >= 4) { TILE_ERR = 0; mapMsg(''); }
+      });
       t.addTo(LM);
     });
   }
