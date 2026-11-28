@@ -245,7 +245,7 @@
         </div>
       </details>
     </div>
-    <p class="fine">배경지도는 OpenStreetMap 타일(운영자가 브이월드 인증키를 등록하면 브이월드 기본·위성지도)이고, 지도를 불러오지 못하면 개략도로 보여드려요. 공연장·지하철역·호수·광장은 OpenStreetMap 좌표로, 북2문·서1문·남2문은 인근 공공자전거 대여소 좌표로 그린 근사 위치예요. 공식 좌표를 확인하지 못한 주차장·출입문·공연장은 지도에 표시하지 않았고, 개략도의 공원 경계선은 개략선이에요. 위치는 현장 안내도와 함께 확인하세요.</p>
+    <p class="fine">배경지도는 OpenStreetMap 타일(운영자가 인증키를 등록하면 국토지리정보원 바로e맵 또는 브이월드 지도)이고, 지도를 불러오지 못하면 개략도로 보여드려요. 공연장·지하철역·호수·광장은 OpenStreetMap 좌표로, 북2문·서1문·남2문은 인근 공공자전거 대여소 좌표로 그린 근사 위치예요. 공식 좌표를 확인하지 못한 주차장·출입문·공연장은 지도에 표시하지 않았고, 개략도의 공원 경계선은 개략선이에요. 위치는 현장 안내도와 함께 확인하세요.</p>
   </section>
 
   <!-- ───────────────────────── 자주 묻는 질문 -->
@@ -326,7 +326,8 @@
       <h2>지도</h2>
       <ul>
         <li>배경지도는 <b>OpenStreetMap</b> 공개 타일(© OpenStreetMap contributors, ODbL)을 써요. 공개 타일 서버라 접속이 몰리면 배경이 늦게 뜰 수 있어요.</li>
-        <li>운영자가 <b>브이월드(VWorld)</b> 인증키를 <code>assets/map-config.js</code> 한 곳에 등록하면 배경지도가 브이월드 기본지도(Base)로 바뀌고, 위성지도(Satellite+Hybrid)까지 고를 수 있어요. 인증키는 화면 코드에 들어가지 않아요.</li>
+        <li>운영자가 <b>브이월드(VWorld)</b> 인증키를 <code>assets/map-config.js</code> 한 곳에 등록하면 배경지도가 브이월드 기본지도(Base)로 바뀌고, 위성지도(Satellite+Hybrid)까지 고를 수 있어요. 인증키는 화면 코드에 들어가지 않아요. 다만 브이월드 홈페이지가 2026년 11월 25일부터 긴급점검 중이라 신규 인증키 발급이 중단돼, 브이월드 지도는 쓰지 않았어요(<a href="https://www.vworld.kr/v4po_brdnotice_s002.do?brdIde=35377" target="_blank" rel="noopener">브이월드 점검 공지</a>).</li>
+        <li>브이월드와는 별개 서비스인 <b>국토지리정보원 국토정보플랫폼(바로e맵)</b> 인증키를 같은 파일에 등록하면 배경지도가 바로e맵으로 바뀌어요. 바로e맵 지도를 불러오지 못하면 OpenStreetMap으로 자동 전환해요.</li>
         <li>지도 라이브러리는 Leaflet(BSD-2)이고, 내려받지 못하는 환경(오프라인 등)에서는 아래 개략도(SVG)로 자동 전환해요. 두 지도 모두 누르면 요약이 나오고 확대·축소가 돼요.</li>
         <li>공연장·지하철역·호수·광장 위치는 OpenStreetMap 좌표예요(© OpenStreetMap contributors, ODbL).</li>
         <li>북2문·서1문·남2문은 인근 서울시 공공자전거 대여소 좌표로 잡은 근사 위치예요.</li>
@@ -363,7 +364,8 @@
         <li>공공데이터: 공공데이터포털·한국체육산업개발(주) 개방 데이터, 각 데이터의 이용허락 범위를 따름</li>
         <li>날씨: 기상청 단기예보 조회서비스(공공누리 제1유형, 출처표시) · Open-Meteo (CC BY 4.0)</li>
         <li>지도 좌표·배경 타일: OpenStreetMap (ODbL, © OpenStreetMap contributors)</li>
-        <li>지도 라이브러리: Leaflet (BSD-2-Clause) · 지도 배경(운영자가 인증키를 등록한 경우): 브이월드(VWorld), 위성영상 국토교통부</li>
+        <li>지도 라이브러리: Leaflet (BSD-2-Clause) · 좌표 변환 proj4js (MIT) · Proj4Leaflet (BSD-2-Clause)</li>
+        <li>지도 배경(운영자가 인증키를 등록한 경우): 국토지리정보원 국토정보플랫폼 바로e맵(공공누리 제1유형, 출처표시) · 브이월드(VWorld), 위성영상 국토교통부</li>
         <li>글꼴: Pretendard (SIL Open Font License 1.1)</li>
       </ul>
       <h2>5. 변경</h2>
@@ -390,9 +392,10 @@
         <thead><tr><th>제공자</th><th>용도</th><th>언제</th></tr></thead>
         <tbody>
           <tr><td>Open-Meteo</td><td>실시간 날씨 조회(기상청 예보 파일이 없거나 6시간 넘게 지났을 때)</td><td>접속 시, 화면을 켜 둔 동안 10분마다</td></tr>
-          <tr><td>jsDelivr</td><td>글꼴(Pretendard) 내려받기, 지도 라이브러리(Leaflet) 내려받기</td><td>접속 시, ‘실지도’를 처음 열 때</td></tr>
+          <tr><td>jsDelivr</td><td>글꼴(Pretendard) 내려받기, 지도 라이브러리(Leaflet·proj4js·Proj4Leaflet) 내려받기</td><td>접속 시, ‘실지도’를 처음 열 때</td></tr>
           <tr><td>OpenStreetMap 타일 서버<br>(tile.openstreetmap.org)</td><td>지도 배경 그림(지도 타일)</td><td>‘안전지도’ 탭에서 실지도를 볼 때</td></tr>
-          <tr><td>브이월드(VWorld, api.vworld.kr)</td><td>지도 배경·위성영상(운영자가 인증키를 등록한 경우에만)</td><td>‘안전지도’ 탭에서 실지도를 볼 때</td></tr>
+          <tr><td>국토지리정보원 국토정보플랫폼<br>(map.ngii.go.kr)</td><td>지도 배경(운영자가 국토정보플랫폼 인증키를 등록한 경우에만)</td><td>‘안전지도’ 탭에서 실지도를 볼 때</td></tr>
+          <tr><td>브이월드(VWorld, api.vworld.kr)</td><td>지도 배경·위성영상(운영자가 브이월드 인증키를 등록한 경우에만)</td><td>‘안전지도’ 탭에서 실지도를 볼 때</td></tr>
           <tr><td>GitHub Pages</td><td>웹페이지 제공(호스팅)</td><td>접속 시</td></tr>
         </tbody>
       </table>
