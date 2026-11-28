@@ -75,6 +75,7 @@ scripts/fetch_parking.py  실시간 주차현황 받기
 안전지도 탭은 **실지도**(Leaflet 1.9.4 + 지도 타일)를 기본으로 띄우고, 지도를 못 불러오면 같은 자료를 그린 **SVG 개략도**로 자동 전환합니다. 둘 사이는 ‘실지도 / 개략도’ 단추로 언제든 오갑니다.
 
 - **키가 없을 때(지금)** — OpenStreetMap 공개 타일(`tile.openstreetmap.org`, © OpenStreetMap contributors, ODbL)을 씁니다. 로그인·키가 필요 없습니다.
+  - **제출본에 브이월드 키가 없는 이유** — 브이월드 홈페이지가 2026-11-25(수) 10:50부터 긴급점검 중이라 **신규 인증키 발급과 회원가입이 중단**됐습니다. 종료 시각은 미정이고, 2026-11-27 확인 시점까지 종료 공지가 없었습니다. 출처: [[긴급] 서비스 점검 안내(11/25 10:50~)](https://www.vworld.kr/v4po_brdnotice_s002.do?brdIde=35377), [서비스 점검 안내(11/27 18~24시 전체 중단)](https://www.vworld.kr/v4po_brdnotice_s002.do?brdIde=35399). 키를 받으면 아래 ‘브이월드 인증키 넣는 곳’ 순서대로 `assets/map-config.js`에만 넣으면 됩니다.
 - **키가 있을 때** — 브이월드(VWorld) WMTS 타일로 바뀌고, ‘기본지도 / 위성지도’ 단추가 새로 나타납니다.
   - 기본지도 `https://api.vworld.kr/req/wmts/1.0.0/{키}/Base/{z}/{y}/{x}.png`
   - 위성지도 `Satellite/{z}/{y}/{x}.jpeg` + `Hybrid/{z}/{y}/{x}.png`(라벨 덧씌움)
