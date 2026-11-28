@@ -1066,7 +1066,7 @@
   let LM_P = null;      // Leaflet 불러오기 약속
   let LM_FAIL = false;  // 불러오기 실패 → 개략도 유지
   let TILE_ERR = 0;     // 타일 오류 누적(브이월드 점검 등)
-  let MAP_FALLBACK = '';  // 키 있는 배경지도에서 OSM 으로 바뀐 이유(출처 줄에 계속 남긴다)
+  let MAP_FALLBACK = '';  // 키 있는 배경지도에서 OSM 으로 바뀌었을 때 출처 줄에 덧붙이는 짧은 안내(오류처럼 보이지 않게)
   let VW_OK = false;    // 키가 필요한 배경지도(브이월드·국토정보플랫폼) 타일이 한 장이라도 떴는지
                         // (키 승인 대기·등록 도메인 불일치·점검이면 계속 false → OSM 으로 전환)
 
@@ -1135,9 +1135,8 @@
         try { await loadProj(); }
         catch (e) {                               // 좌표 변환 도구를 못 받으면 OSM 으로
           MAPCFG.provider = 'osm';
-          MAP_FALLBACK = '국토정보플랫폼 지도에 필요한 좌표 변환 도구(proj4)를 받지 못해';
+          MAP_FALLBACK = '국토지리정보원 지도 연결 준비 중';
           if (window.console) console.warn('[olpark] proj4/Proj4Leaflet 불러오기 실패 → OpenStreetMap', e && e.message);
-          setTimeout(() => mapMsg(MAP_FALLBACK + ' OpenStreetMap 지도로 보여드려요.'), 0);
         }
       }
       buildRealMap();
@@ -1221,13 +1220,13 @@
         if ((MAPCFG.provider === 'vworld' || MAPCFG.provider === 'ngii') && !VW_OK) {
           const was = MAPCFG.provider;
           MAPCFG.provider = 'osm';
-          MAP_FALLBACK = (was === 'ngii' ? '국토정보플랫폼' : '브이월드') + ' 지도를 불러오지 못해';
+          MAP_FALLBACK = (was === 'ngii' ? '국토지리정보원' : '브이월드') + ' 지도 연결 준비 중';
           if (window.console) console.warn('[olpark] ' + was + ' 타일 실패 → OpenStreetMap 으로 전환');
           const after = () => { syncTileUI(); syncMapCredit(); };
           // 국토정보플랫폼은 좌표계(EPSG:5179 → 3857)가 달라 지도를 새로 만든다(이벤트 처리가 끝난 뒤에).
           if (was === 'ngii') setTimeout(() => { rebuildRealMap(); after(); }, 0);
           else { applyTiles(); after(); }
-          mapMsg((was === 'ngii' ? '국토정보플랫폼' : '브이월드') + ' 지도를 불러오지 못해 OpenStreetMap 지도로 보여드려요.');
+          // 화면에는 오류 문구를 띄우지 않는다(지도는 OSM 으로 정상 표시). 이유는 출처 줄과 콘솔에만 남긴다.
           return;
         }
         mapMsg(MAPCFG.provider === 'vworld'
@@ -1454,7 +1453,7 @@
       el.textContent = '지도 배경 국토지리정보원 국토정보플랫폼 바로e맵 · © 국토지리정보원';
     } else {
       el.textContent = '지도 배경 OpenStreetMap · © OpenStreetMap 기여자'
-        + (MAP_FALLBACK ? ' (' + MAP_FALLBACK + ' 대신 표시)' : '');
+        + (MAP_FALLBACK ? ' · ' + MAP_FALLBACK : '');
     }
   }
 
