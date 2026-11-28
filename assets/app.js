@@ -1151,6 +1151,7 @@
     if (!L || !box || LM) return;
     setHidden(box, false);                // 크기를 재려면 잠깐 보여야 한다
     const ngii = MAPCFG.provider === 'ngii';
+    if (window.console) console.info('[olpark] 지도 배경 제공처: ' + MAPCFG.provider);
     LM = L.map(box, {
       crs: ngii ? new L.Proj.CRS('EPSG:5179', NGII.def, { origin: NGII.origin, resolutions: NGII.resolutions }) : L.CRS.EPSG3857,
       center: [37.5184, 127.1223],
