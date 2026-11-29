@@ -81,7 +81,7 @@ scripts/fetch_parking.py  실시간 주차현황 받기
 
 | 제공처 | 기관 | 설정 칸 | 좌표계 | 상태(2026-11-28) |
 |---|---|---|---|---|
-| 국토정보플랫폼 바로e맵 | 국토지리정보원 (map.ngii.go.kr) | `ngiiApiKey` | EPSG:5179 | 키 발급·적용됨(활용URL `https://jc2-lee.github.io` 전용) |
+| 국토정보플랫폼 바로e맵 | 국토지리정보원 (map.ngii.go.kr) | `ngiiApiKey` | EPSG:5179 | 키 발급(2026-11-28, 활용URL `https://jc2-lee.github.io`)·저장소 반영. 배포본에서 타일이 거부돼 OSM으로 표시 중 — 주말이라 기관 승인 대기로 추정. 승인되면 코드 수정 없이 자동 전환 |
 | 브이월드(VWorld) | 국토교통부 공간정보 오픈플랫폼 (api.vworld.kr) | `vworldApiKey` | EPSG:3857 | 홈페이지 긴급점검으로 신규 키 발급 중단, 비워 둠 |
 | OpenStreetMap | OSM 재단 | (없음) | EPSG:3857 | 기본·폴백 |
 
