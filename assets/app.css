@@ -929,3 +929,7 @@ a { color: var(--accent); }
 /* 고대비: '오늘 공연장'은 테두리를 더 두껍게 해서 색 없이도 구분되게 */
 :root[data-contrast="high"] .mk.is-main .mk-tag { border-width: 3.5px; }
 :root[data-contrast="high"] .mk.is-main .mk-pt { background: #000; box-shadow: 0 0 0 3px #fff, 0 0 0 5px #000; }
+
+/* 주차 카드: 최종 업데이트 시각은 따로 한 줄로 — 데이터를 언제 받아 왔는지 바로 보이게 */
+.bt span.bupd { display: block; margin-top: 2px; font-size: .84rem; color: var(--muted); }
+.bt span.bupd.is-old { color: var(--busy); }

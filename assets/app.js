@@ -71,6 +71,16 @@
   const wmoCond = c => WMO[c] || 'Cloudy';
   const hmOf = iso => (iso && iso.length >= 16
     ? `${+iso.slice(5, 7)}/${+iso.slice(8, 10)} ${iso.slice(11, 16)}` : '—');
+  // 주차 값을 마지막으로 받아 온 시각: '오늘 14:47 (5분 전)' — 받은 날짜와 지난 시간을 같이 보여 갱신이 됐는지 바로 알게
+  const updOf = iso => {
+    if (!iso || iso.length < 16) return '—';
+    const day = iso.slice(0, 10);
+    const yest = new Date(Date.parse(`${TODAY}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
+    const dayTxt = day === TODAY ? '오늘' : day === yest ? '어제' : `${+iso.slice(5, 7)}/${+iso.slice(8, 10)}`;
+    const min = Math.max(0, Math.round((Date.now() - Date.parse(`${iso.slice(0, 16)}:00+09:00`)) / 60000));
+    const ago = min < 1 ? '방금' : min < 60 ? `${min}분 전` : `${Math.floor(min / 60)}시간 전`;
+    return `${dayTxt} ${iso.slice(11, 16)} (${ago})`;
+  };
   const hourOf = iso => `${+iso.slice(11, 13)}시`;
 
   const MODE_LABEL = { clear: '맑음', rain: '우천', heat: '폭염', cold: '한파' };
@@ -560,7 +570,7 @@
     // 실측 주차 대수는 '오늘'을 볼 때, 최근(48시간 안)에 받은 값일 때만 보여 준다.
     // 다른 날짜에 오늘 대수를 붙이거나, 며칠 지난 스냅샷을 지금 값처럼 보이지 않게.
     const facts = dateKey === TODAY && (live.src === 'live' || live.src === 'recent')
-      ? [{ k: `주차 현황 <span class="tag ${live.src === 'live' ? 't-live">실시간' : 't-real">실측'}</span>`, v: `${nfmt(live.realtime_parked)}<small>대</small>`, s: `${capTxt} · ${hmOf(live.at)} 기준` }]
+      ? [{ k: `주차 현황 <span class="tag ${live.src === 'live' ? 't-live">실시간' : 't-real">실측'}</span>`, v: `${nfmt(live.realtime_parked)}<small>대</small>`, s: `${capTxt} · 최종 업데이트 ${updOf(live.at)}` }]
       : [];
     $('#facts').hidden = !facts.length;
     $('#facts').innerHTML = facts.map(f => `<div class="fact"><span class="fact-k">${f.k}</span><span class="fact-v">${f.v}</span><span class="fact-s">${esc(f.s)}</span></div>`).join('');
@@ -593,7 +603,7 @@
     const wxDay = d.weather.days.find(x => x.date === dk);
     setGradeVars($('#brief'), g.key);
     $('#briefLamp').dataset.g = g.key;
-    $('#briefDate').textContent = `${+dk.slice(5, 7)}월 ${+dk.slice(8, 10)}일 ${wd(dk)}요일` + (dk === TODAY ? ' · 오늘' : '') + (dk === TODAY && d.live && d.live.src === 'live' ? ` · ${hmOf(d.live.at)} 기준` : '');
+    $('#briefDate').textContent = `${+dk.slice(5, 7)}월 ${+dk.slice(8, 10)}일 ${wd(dk)}요일` + (dk === TODAY ? ' · 오늘' : '');   // 시각은 각 카드의 '최종 업데이트'에만(시각이 두 군데면 헷갈림)
     $('#briefGrade').textContent = GRADE_TEXT[g.key] || g.label;
     $('#briefSub').textContent = main
       ? `${main.start} ${main.ev.title}`
@@ -655,7 +665,9 @@
     } else if (lv && lv.capacity) {
       const pct = Math.min(100, Math.round((lv.realtime_parked / lv.capacity) * 100));   // 정원 초과 집계는 100%로
       const isLive = lv.src === 'live' || lv.src === 'recent';   // 최근 받은 값은 받은 시각과 함께
-      $('#bParkS').textContent = (lv.realtime_parked > lv.capacity ? `만차(${nfmt(lv.realtime_parked)}대 집계) · ` : `${nfmt(lv.realtime_parked)} / ${nfmt(lv.capacity)}면 · `) + (isLive ? `${hmOf(lv.at)} 기준` : `${md(lv.date)} 수집`) + busyTxt;
+      const upd = isLive ? `최종 업데이트 ${updOf(lv.at)}${lv.src === 'recent' ? ' · 갱신 늦음' : ''}` : `${md(lv.date)} 수집`;
+      $('#bParkS').innerHTML = esc((lv.realtime_parked > lv.capacity ? `만차(${nfmt(lv.realtime_parked)}대 집계)` : `${nfmt(lv.realtime_parked)} / ${nfmt(lv.capacity)}면`) + busyTxt)
+        + `<span class="bupd${lv.src === 'recent' ? ' is-old' : ''}">${esc(upd)}</span>`;
       pv.textContent = `${pct}%`;
       pv.className += ' is-' + gradeOf(pct).key;  // 등급 색을 숫자에도(실시간·수집값 모두)
     } else {
@@ -1627,9 +1639,9 @@
     const full = live.realtime_parked > live.capacity ? ' (만차)' : '';
     // 며칠 지난 스냅샷은 '지금'처럼 보이지 않게 지도 머리에 띄우지 않는다
     $('#mapLive').innerHTML = live.src === 'live'
-      ? `지금 <b>${nfmt(live.realtime_parked)}대</b> / ${nfmt(live.capacity)}대 주차 중${full}`
+      ? `지금 <b>${nfmt(live.realtime_parked)}대</b> / ${nfmt(live.capacity)}대 주차 중${full} · 최종 업데이트 ${esc(updOf(live.at))}`
       : live.src === 'recent'
-      ? `${esc(hmOf(live.at))} 기준 <b>${nfmt(live.realtime_parked)}대</b> / ${nfmt(live.capacity)}대 주차${full}`
+      ? `<b>${nfmt(live.realtime_parked)}대</b> / ${nfmt(live.capacity)}대 주차${full} · 최종 업데이트 ${esc(updOf(live.at))}`
       : '';
 
     renderRealMap();   // 실지도가 떠 있으면 표시(마커)도 같은 필터·같은 '오늘 공연장'으로 다시 그린다
@@ -1729,10 +1741,10 @@
     const l = state.wxLive;
     if (l.status === 'live') {
       if (l.src === 'kma' && l.stale) {
-        return `<span class="wx-dot is-wait" aria-hidden="true"></span>기상청 단기예보 · ${esc(hmOf(l.got))}에 받은 값`;
+        return `<span class="wx-dot is-wait" aria-hidden="true"></span>기상청 단기예보 · 최종 업데이트 ${esc(updOf(l.got))} · 갱신 늦음`;
       }
       return l.src === 'kma'
-        ? `<span class="wx-dot" aria-hidden="true"></span>기상청 단기예보 · ${esc(hmOf(l.at))} 실황`
+        ? `<span class="wx-dot" aria-hidden="true"></span>기상청 단기예보 · 최종 업데이트 ${esc(updOf(l.got))}`
         : `<span class="wx-dot" aria-hidden="true"></span>실시간 (Open-Meteo) · ${esc(hmOf(l.at))} 관측`;
     }
     if (l.status === 'loading') {
@@ -1918,7 +1930,7 @@
 
     $('#wxLive').innerHTML = liveBadgeHTML();
     $('#wxSrc').innerHTML = live.status === 'live' && live.src === 'kma'
-      ? `날씨는 기상청 단기예보 조회서비스(공공데이터포털) 값이에요. 3시간마다 받아 둔 예보·실황을 보여줘요${live.stale ? ` — 최근 갱신이 늦어 ${esc(hmOf(live.got))}에 받은 값이에요` : ''}. <a href="#sources" data-tab-link="sources">데이터 출처</a>`
+      ? `날씨는 기상청 단기예보 조회서비스(공공데이터포털) 값이에요. 3시간마다 받아 둔 예보·실황을 보여줘요${live.stale ? ` — 최근 갱신이 늦어 ${esc(updOf(live.got))}에 받은 값이에요` : ''}. <a href="#sources" data-tab-link="sources">데이터 출처</a>`
       : '날씨는 Open-Meteo 예보 API를 접속할 때 직접 불러와요(기상청 API 아님). 불러오지 못하면 수집 시점 예보 스냅샷을 보여줘요. <a href="#sources" data-tab-link="sources">데이터 출처</a>';
 
     const label = MODE_LABEL[mode] || '맑음';
@@ -1937,11 +1949,11 @@
     $('#wxChip').innerHTML = `<span class="wc-ic" aria-hidden="true">${WX_IC[chipIc]}</span>`
       + `<span class="wc-t"><b>${esc(skyTxt)}</b> ${esc(bigT)}${esc(tail)}`
       + `${rainP != null ? ` · 강수확률 ${lc ? '최대 ' : ''}${rainP}%` : ''}</span>`
-      + `<span class="wc-src">${sim ? '시연 조건 · 실제 날씨 아님' : lc ? (live.src === 'kma' ? (live.stale ? `기상청 · ${esc(hmOf(live.got))} 받음` : '기상청 단기예보') : 'Open-Meteo 실시간') : '예보 스냅샷'}</span>`;
+      + `<span class="wc-src">${sim ? '시연 조건 · 실제 날씨 아님' : lc ? (live.src === 'kma' ? `기상청 · 최종 업데이트 ${esc(updOf(live.got))}${live.stale ? ' · 갱신 늦음' : ''}` : 'Open-Meteo 실시간') : '예보 스냅샷'}</span>`;
     $('#wxChip').dataset.mode = mode;
     queueMicrotask(renderSums);
     $('#wxNow').innerHTML = `${esc(skyTxt)} ${bigT}${esc(tail)}`
-      + `<span>${lc ? (live.stale ? `${esc(hmOf(live.got))}에 받은 기상청 값` : '실시간 관측') : '예보 스냅샷'}`
+      + `<span>${lc ? (live.stale ? `기상청 · 최종 업데이트 ${esc(updOf(live.got))}` : '실시간 관측') : '예보 스냅샷'}`
       + (day
         ? ` · ${md(day.date)}(${wd(day.date)}) 최고 ${day.high_c}° · 최저 ${day.low_c}°`
           + ` · 강수확률 ${lc ? `최대 ${live.maxProb}` : day.precipitation_chance}%`
@@ -2243,6 +2255,7 @@
     const exitAsOf = ymd((s.exits[0] || {}).crtrYmd);
     const elvAsOf = ymd((s.elevators[0] || {}).crtrYmd);
     $('#subwayNote').innerHTML = `서울교통공사 빠른하차정보${exitAsOf ? `(${esc(exitAsOf)} 기준)` : ''}·편의시설위치정보${elvAsOf ? `(${esc(elvAsOf)} 기준)` : ''}, 공공데이터포털. `
+      + (s.fetched_at ? `최종 업데이트 ${esc(md(String(s.fetched_at)))}(매주 월요일 갱신). ` : '')
       + `이 데이터에서 지상으로 올라가는 엘리베이터는 ${out.length ? out.map(e => `${esc(e.vcntEntrcNo)}번`).join('·') + ' 출입구' : '확인되지 않았'}${out.length ? '에 있어요' : '어요'}. `
       + '9호선 승강장은 이 데이터에 없어요. 엘리베이터 점검 여부는 역 고객안전실에 확인하세요.';
     $('#subwayCard').hidden = false;
@@ -2297,7 +2310,7 @@
       + (here.length ? `<ul>${here.map(row).join('')}</ul>`
         : `<p class="aed-none">설치 장소 이름에 ${esc(vname)}이(가) 들어간 등록 AED가 없어요. 가까운 안내데스크·보안요원에게 물어보세요.</p>`)
       + (outdoor.length ? `<h3>공원 광장</h3><ul>${outdoor.map(row).join('')}</ul>` : '');
-    const asOf = a.fetched_at ? ` · ${esc(String(a.fetched_at).slice(0, 10))} 기준` : '';
+    const asOf = a.fetched_at ? ` · 최종 업데이트 ${esc(md(String(a.fetched_at)))}(매주 월요일 갱신)` : '';
     const area = Array.isArray(a.districts) && a.districts.length ? a.districts.join('·') : '송파구';
     $('#aedNote').innerHTML = `국립중앙의료원 AED 정보(공공데이터포털)${asOf} · 공원 중심 1.5km 안(${esc(area)} 등록분) ${nfmt(a.items.length)}대. `
       + '설치 장소는 기관이 등록한 이름 그대로이고, 실제 비치·작동 여부는 현장에서 확인하세요.';
