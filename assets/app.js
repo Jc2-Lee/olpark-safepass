@@ -112,7 +112,9 @@
 
   function officialFor(dateKey) {
     const l = state.data.live;
-    if (l.date !== dateKey) return null;
+    // 실시간 주차를 받아 오면 l.date 는 '오늘'로 바뀐다. 공식 예보는 발표된 날짜(official_date)에만 적용한다.
+    const od = l.official_date || l.date;
+    if (od !== dateKey) return null;
     return l.official_forecast && l.official_forecast.length ? l.official_forecast : null;
   }
 
@@ -139,6 +141,11 @@
     const totalSeats = shows.reduce((s, x) => s + x.seats, 0);
     const overlaps = overlapPairs(shows).length;
     const bonus = overlapBonus(overlaps);
+    const lv = state.data.live;
+    if (dateKey === lv.date && lv.src === 'live' && Number.isFinite(lv.realtime_parked) && lv.capacity) {
+      const pct = Math.min(100, Math.round((lv.realtime_parked / lv.capacity) * 100));
+      return { pct, kind: 'live', totalSeats, shows, overlaps, bonus: 0 };
+    }
     const off = officialFor(dateKey);
     if (off) return { pct: Math.max(...off.map(o => o.pct)), kind: 'official', totalSeats, shows, overlaps, bonus: 0 };
     const base = totalSeats ? Math.round(12 + 74 * (totalSeats / 15000)) : 12;
@@ -510,18 +517,22 @@
     $('#todayDate').textContent = `${+dateKey.slice(5, 7)}월 ${+dateKey.slice(8, 10)}일 ${wd(dateKey)}요일` + (dateKey === TODAY ? ' · 오늘' : '');
     $('#todayLive').innerHTML = liveBadgeHTML();
     $('#heroGrade').textContent = GRADE_TEXT[g.key] || g.label;
-    $('#signalStatus').textContent = `${md(dateKey)} ${GRADE_TEXT[g.key] || g.label}, 예상 주차 점유 ${risk.occ.pct}%`;
-    $('#heroPct').innerHTML = `예상 주차 점유 <b>${risk.occ.pct}%</b>`;
+    $('#signalStatus').textContent = `${md(dateKey)} ${GRADE_TEXT[g.key] || g.label}, ${risk.occ.kind === 'live' ? '지금 주차 점유' : '예상 주차 점유'} ${risk.occ.pct}%`;
+    $('#heroPct').innerHTML = `${risk.occ.kind === 'live' ? '지금 주차 점유' : '예상 주차 점유'} <b>${risk.occ.pct}%</b>`;
     const kind = $('#heroKind');
-    kind.textContent = risk.occ.kind === 'official' ? '공식' : '추정';
-    kind.className = 'tag' + (risk.occ.kind === 'official' ? ' t-official' : '');
+    kind.textContent = risk.occ.kind === 'official' ? '공식' : risk.occ.kind === 'live' ? '실측' : '추정';
+    kind.className = 'tag' + (risk.occ.kind === 'official' ? ' t-official' : risk.occ.kind === 'live' ? ' t-live' : '');
 
     const evEl = $('#heroEvent');
     if (!main) {
       const nb = nextBusyDay(dateKey);
       evEl.innerHTML = (risk.adj
         ? `공연은 없지만 ${MODE_LABEL[risk.mode]} 영향으로 한 단계 높여 안내해요.`
-        : '예정된 공연이 없어 주차장이 여유로운 날이에요.')
+        : g.key !== 'safe' && risk.occ.kind === 'live'
+          ? `공연은 없지만 지금 주차장이 ${risk.occ.pct}% 찼어요.`
+          : g.key !== 'safe'
+            ? `공연은 없지만 예상 주차 점유가 ${risk.occ.pct}%예요.`
+            : '예정된 공연이 없어 주차장이 여유로운 날이에요.')
         + (nb ? `<small>다음 혼잡일: <button type="button" class="link-btn" data-dk="${nb.dk}">${md(nb.dk)}(${wd(nb.dk)}) ${nb.r.occ.pct}% ${esc(GRADE_TEXT[nb.r.gradeAdj.key])} 보기 →</button></small>` : '');
       const lb = evEl.querySelector('.link-btn');
       if (lb) lb.onclick = () => selectDate(lb.dataset.dk);
@@ -535,7 +546,10 @@
     // 이 등급이 나온 이유
     const why = [];
     const occ = risk.occ;
-    if (occ.kind === 'official') {
+    if (occ.kind === 'live') {
+      why.push(['지금 주차 점유 <span class="tag t-live">실측</span>', `<b>${occ.pct}%</b>`]);
+      why.push(['동시공연 가중 (실측값이 있을 때 미적용)', '<b class="flat">—</b>']);
+    } else if (occ.kind === 'official') {
       why.push(['KSPO 공식 예상 이용률 <span class="tag t-official">공식</span>', `<b>${occ.pct}%</b>`]);
       why.push(['동시공연 가중 (공식값이 있는 날은 미적용)', '<b class="flat">—</b>']);
     } else {
@@ -607,7 +621,10 @@
     $('#briefGrade').textContent = GRADE_TEXT[g.key] || g.label;
     $('#briefSub').textContent = main
       ? `${main.start} ${main.ev.title}`
-      : (risk.adj ? `공연은 없지만 ${MODE_LABEL[risk.mode]} 영향으로 한 단계 높여 안내해요. 예상 주차 점유 ${risk.occ.pct}%` : (g.key === 'safe' ? '예정된 공연이 없어 주차장이 여유로운 날이에요.' : `예상 주차 점유 ${risk.occ.pct}%`));
+      : (risk.adj ? `공연은 없지만 ${MODE_LABEL[risk.mode]} 영향으로 한 단계 높여 안내해요. 예상 주차 점유 ${risk.occ.pct}%`
+        : (g.key === 'safe' ? '예정된 공연이 없어 주차장이 여유로운 날이에요.'
+          : risk.occ.kind === 'live' ? `공연은 없지만 지금 주차장이 ${risk.occ.pct}% 찼어요.`
+            : `예상 주차 점유 ${risk.occ.pct}%`));
     if (main) {
       const hm = fmtMin(((toMin(main.start) - GRADE_X[g.key]) % 1440 + 1440) % 1440);
       $('#briefGo').textContent = `추천: ${hm}까지 도착 (공연 ${GRADE_X[g.key]}분 전)`;
@@ -1864,7 +1881,9 @@
       const age = (Date.now() - Date.parse(p.fetched_at)) / 3600000;
       if (!(age >= -0.1 && age <= PARKING_KEEP_H) || !Number.isFinite(p.parked) || !p.capacity) return;
       const at = p.fetched_at.slice(0, 16);
-      state.data.live = { ...state.data.live, src: age <= PARKING_MAX_AGE_H ? 'live' : 'recent', at, date: at.slice(0, 10), realtime_parked: p.parked, capacity: p.capacity };
+      const prevLive = state.data.live;
+      state.data.live = { ...prevLive, src: age <= PARKING_MAX_AGE_H ? 'live' : 'recent', at, date: at.slice(0, 10),
+        official_date: prevLive.official_date || prevLive.date, realtime_parked: p.parked, capacity: p.capacity };
       renderToday();
       renderMap();
       renderDetail();
