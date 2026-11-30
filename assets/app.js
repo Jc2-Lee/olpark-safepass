@@ -1921,7 +1921,8 @@
 
   function renderCare() {
     const d = state.data;
-    const day = d.weather.days.find(x => x.date === state.dateKey) || d.weather.days[0];
+    // 정적 예보 스냅샷 범위를 벗어난 날짜에는 다른 날 값을 대신 보여 주지 않는다(날짜 오표시 방지).
+    const day = d.weather.days.find(x => x.date === state.dateKey);
     const now = d.weather.now;
     const aq = d.weather.air_quality;
     const mode = curModeOf();
