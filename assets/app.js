@@ -1936,12 +1936,14 @@
 
     const label = MODE_LABEL[mode] || '맑음';
     const sim = state.wxSel !== 'auto';
-    const bigT = lc ? `${Number(lc.temperature_2m).toFixed(1)}°` : (day ? `${day.high_c}°` : `${now.temperature_c}°`);
+    // 실시간 관측도, 그 날짜의 예보도 없으면(예보 범위 밖) 수집 시점 값을 대신 쓰지 않는다.
+    const noFc = !lc && !day;
+    const bigT = lc ? `${Number(lc.temperature_2m).toFixed(1)}°` : (day ? `${day.high_c}°` : '—');
 
     // 오늘 화면 맨 위(신호 카드) 한 줄: 맑은지·비 오는지 바로 보이게
-    const skyRaw = lc ? wmoCond(lc.weather_code) : (day ? day.condition : now.condition);
+    const skyRaw = lc ? wmoCond(lc.weather_code) : (day ? day.condition : '');
     // 시연(?wx=)일 때는 하늘 상태 대신 시연 조건을 보여준다.
-    const skyTxt = sim ? `${label}(시연)` : condShort(skyRaw);
+    const skyTxt = noFc ? '예보 없음' : sim ? `${label}(시연)` : condShort(skyRaw);
     const tail = !sim && (mode === 'heat' || mode === 'cold') ? ` · ${label}` : '';
     const rainP = lc ? live.maxProb : (day ? day.precipitation_chance : null);
     const chipIc = sim ? ({ rain: 'rain', cold: 'snow' }[mode] || 'sun')
@@ -1950,11 +1952,12 @@
     $('#wxChip').innerHTML = `<span class="wc-ic" aria-hidden="true">${WX_IC[chipIc]}</span>`
       + `<span class="wc-t"><b>${esc(skyTxt)}</b> ${esc(bigT)}${esc(tail)}`
       + `${rainP != null ? ` · 강수확률 ${lc ? '최대 ' : ''}${rainP}%` : ''}</span>`
-      + `<span class="wc-src">${sim ? '시연 조건 · 실제 날씨 아님' : lc ? (live.src === 'kma' ? `기상청 · 최종 업데이트 ${esc(updOf(live.got))}${live.stale ? ' · 갱신 늦음' : ''}` : 'Open-Meteo 실시간') : '예보 스냅샷'}</span>`;
+      + `<span class="wc-src">${noFc ? '이 날짜의 예보는 아직 없어요' : sim ? '시연 조건 · 실제 날씨 아님' : lc ? (live.src === 'kma' ? `기상청 · 최종 업데이트 ${esc(updOf(live.got))}${live.stale ? ' · 갱신 늦음' : ''}` : 'Open-Meteo 실시간') : '예보 스냅샷'}</span>`;
     $('#wxChip').dataset.mode = mode;
     queueMicrotask(renderSums);
-    $('#wxNow').innerHTML = `${esc(skyTxt)} ${bigT}${esc(tail)}`
-      + `<span>${lc ? (live.stale ? `기상청 · 최종 업데이트 ${esc(updOf(live.got))}` : '실시간 관측') : '예보 스냅샷'}`
+    $('#wxNow').innerHTML = `${esc(skyTxt)}${noFc ? '' : ' ' + esc(bigT)}${esc(tail)}`
+      + `<span>${noFc ? '공연일 3일 전부터 예보를 제공해요'
+        : lc ? (live.stale ? `기상청 · 최종 업데이트 ${esc(updOf(live.got))}` : '실시간 관측') : '예보 스냅샷'}`
       + (day
         ? ` · ${md(day.date)}(${wd(day.date)}) 최고 ${day.high_c}° · 최저 ${day.low_c}°`
           + ` · 강수확률 ${lc ? `최대 ${live.maxProb}` : day.precipitation_chance}%`
@@ -1966,6 +1969,11 @@
       ['습도', `${lc.relative_humidity_2m}%`],
       ['강수량(1시간)', `${Number(lc.precipitation || 0).toFixed(1)}mm`],
       ['풍속', `${Math.round(lc.wind_speed_10m)}km/h`],
+    ] : noFc ? [
+      ['기온', '—℃'],
+      ['습도', '—%'],
+      ['강수확률', '—%'],
+      ['풍속', '—km/h'],
     ] : [
       ['기온', `${now.temperature_c}℃`],
       ['습도', `${now.humidity}%`],
